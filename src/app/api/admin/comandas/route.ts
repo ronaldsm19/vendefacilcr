@@ -33,11 +33,6 @@ export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
   const pending = searchParams.get("pending") === "1";
 
-  if (pending) {
-    const deniedPending = requireRole(session, "admin", "cajero");
-    if (deniedPending) return deniedPending;
-  }
-
   const query: Record<string, unknown> = { tenantId: session.tenantId };
   const tableId = searchParams.get("tableId");
   const open = searchParams.get("open") === "1";
@@ -78,14 +73,9 @@ export async function GET(request: NextRequest) {
     if (tableId) query.tableId = tableId;
   }
 
-  let waiterId = searchParams.get("waiterId");
-  if (session.role === "mesero" && !pending) {
-    const openOnlyStatus = statusList.length > 0 && statusList.every((s) => s === "enviada" || s === "servida");
-    const hasOpenTableAccess = !!tableId && (open || openOnlyStatus);
-    if (!hasOpenTableAccess) {
-      waiterId = session.userId;
-    }
-  }
+  // Todos los roles ven las comandas de todo el personal (para saber cuál cobrar y poder editarla);
+  // el filtro por mesero es opcional y lo elige quien consulta.
+  const waiterId = searchParams.get("waiterId");
   if (waiterId) query.waiterId = waiterId;
 
   let page = parseInt(searchParams.get("page") ?? "1", 10);

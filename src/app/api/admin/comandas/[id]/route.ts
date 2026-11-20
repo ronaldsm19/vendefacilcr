@@ -27,11 +27,6 @@ export async function GET(
   const comanda = await Comanda.findOne({ _id: id, tenantId: session.tenantId }).lean();
   if (!comanda) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
 
-  const isOpen = comanda.status === "enviada" || comanda.status === "servida";
-  if (session.role === "mesero" && !isOpen && comanda.waiterId !== session.userId) {
-    return NextResponse.json({ error: "No encontrado" }, { status: 404 });
-  }
-
   return NextResponse.json({ comanda });
 }
 

@@ -30,7 +30,8 @@ export type Feature =
   | "pos"
   | "cierre-de-caja"
   | "salon"                // ver
-  | "salon:editar"         // diseño, estados manuales, reservas
+  | "salon:editar"         // diseño del salón y estados manuales de las mesas
+  | "reservas"             // crear y cancelar reservas de mesa (lo hace todo el personal)
   | "configuracion"
   | "perfil"
   | "mensualidad"          // lo que el negocio le paga a Ennea y sus comprobantes
@@ -44,11 +45,11 @@ export const PERMISSIONS: Record<Feature, Role[]> = {
   // Ver el catálogo lo necesita todo el personal: el precio de un producto se lo preguntan al
   // mesero en la mesa.
   productos:          ["admin", "cajero", "mesero"],
-  // La caja ajusta precio, extras y disponibilidad de lo que ya existe, porque es quien está
-  // delante cuando sube un costo, cambia una porción o se acaba algo a media tarde. Crear,
-  // borrar e importar siguen siendo del dueño: son las acciones de las que no se vuelve.
-  "productos:ajustar": ["admin", "cajero"],
-  "productos:editar": ["admin"],
+  // Todo el personal mantiene el catálogo: ajusta precio/extras/disponibilidad y también crea,
+  // edita, borra e importa productos. El negocio quería que cualquiera pueda actualizarlo sin
+  // depender del dueño.
+  "productos:ajustar": ["admin", "cajero", "mesero"],
+  "productos:editar": ["admin", "cajero", "mesero"],
   inventario:         ["admin"],
   materiales:         ["admin"],
   recetas:            ["admin"],
@@ -62,6 +63,9 @@ export const PERMISSIONS: Record<Feature, Role[]> = {
   "cierre-de-caja":   ["admin", "cajero"],
   salon:              ["admin", "cajero", "mesero"],
   "salon:editar":     ["admin", "cajero"],
+  // Reservar y cancelar reservas lo hace todo el personal; el diseño del salón y los estados
+  // manuales de las mesas siguen en "salon:editar" (admin y caja).
+  reservas:           ["admin", "cajero", "mesero"],
   configuracion:      ["admin"],
   perfil:             ["admin"],
   // Lo que paga el negocio es cosa del dueño: el personal no lo ve.
@@ -82,6 +86,7 @@ export const FEATURE_MIN_PLAN: Partial<Record<Feature, PlanKey>> = {
   "cierre-de-caja": "pro",
   salon:            "pro",
   "salon:editar":   "pro",
+  reservas:         "pro",
   gastos:           "pro",
   materiales:       "pro",
   recetas:          "pro",

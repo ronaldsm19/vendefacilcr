@@ -31,16 +31,13 @@ export async function GET(request: NextRequest) {
       return a.label.localeCompare(b.label);
     });
 
-  let waiters: { waiterId: string; waiterName: string }[] = [];
-  if (session.role !== "mesero") {
-    const oid = new mongoose.Types.ObjectId(session.tenantId);
-    const rows = await Comanda.aggregate([
-      { $match: { tenantId: oid } },
-      { $group: { _id: "$waiterId", waiterName: { $last: "$waiterName" } } },
-      { $sort: { waiterName: 1 } },
-    ]);
-    waiters = rows.map((r) => ({ waiterId: String(r._id), waiterName: r.waiterName }));
-  }
+  const oid = new mongoose.Types.ObjectId(session.tenantId);
+  const rows = await Comanda.aggregate([
+    { $match: { tenantId: oid } },
+    { $group: { _id: "$waiterId", waiterName: { $last: "$waiterName" } } },
+    { $sort: { waiterName: 1 } },
+  ]);
+  const waiters = rows.map((r) => ({ waiterId: String(r._id), waiterName: r.waiterName }));
 
   return NextResponse.json({ tables, waiters });
 }

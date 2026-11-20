@@ -17,6 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAdminSession } from "@/components/admin/SessionContext";
+import { can } from "@/lib/permissions";
 import PendingComandasBanner from "@/components/admin/PendingComandasBanner";
 import PrintAlertBanner, { type PrintAlert } from "@/components/admin/PrintAlertBanner";
 import { cn } from "@/lib/utils";
@@ -446,6 +447,7 @@ export default function SalonPage() {
   const pathname = usePathname();
   const slug = pathname.split("/")[1];
   const canManage = session.role === "admin" || session.role === "cajero";
+  const canReserve = can(session, "reservas");
   const isMobile = useMediaQuery("(max-width: 767px)");
   const mobileUi = session.isPremium && isMobile;
   const [mode, setMode]     = useState<"design" | "operation">("operation");
@@ -1525,13 +1527,15 @@ export default function SalonPage() {
                 {!showReserve ? (
                   <div className="space-y-2">
                     {actionTable.status === "libre" && (
-                      canManage ? (
+                      (canManage || canReserve) ? (
                         <>
-                          <Button className="w-full" disabled={statusSaving} onClick={() => changeStatus("ocupada")}>
-                            {statusSaving ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : "☕ "}
-                            Marcar como ocupada
-                          </Button>
-                          {actionTable.shape !== "barstool" && (
+                          {canManage && (
+                            <Button className="w-full" disabled={statusSaving} onClick={() => changeStatus("ocupada")}>
+                              {statusSaving ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : "☕ "}
+                              Marcar como ocupada
+                            </Button>
+                          )}
+                          {canReserve && actionTable.shape !== "barstool" && (
                             <Button variant="secondary" className="w-full" onClick={() => setShowReserve(true)}>
                               <CalendarCheck className="w-4 h-4 mr-2" /> Reservar
                             </Button>
@@ -1574,17 +1578,21 @@ export default function SalonPage() {
                       </>
                     )}
                     {actionTable.status === "reservada" && (
-                      canManage ? (
+                      (canManage || canReserve) ? (
                         <>
-                          <Button className="w-full" disabled={statusSaving}
-                            onClick={() => changeStatus("ocupada", actionTable.statusNote)}>
-                            {statusSaving ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : "☕ "}
-                            Cliente llegó — Marcar ocupada
-                          </Button>
-                          <Button variant="destructive" className="w-full"
-                            disabled={statusSaving} onClick={handleCancelReservation}>
-                            Cancelar reserva
-                          </Button>
+                          {canManage && (
+                            <Button className="w-full" disabled={statusSaving}
+                              onClick={() => changeStatus("ocupada", actionTable.statusNote)}>
+                              {statusSaving ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : "☕ "}
+                              Cliente llegó — Marcar ocupada
+                            </Button>
+                          )}
+                          {canReserve && (
+                            <Button variant="destructive" className="w-full"
+                              disabled={statusSaving} onClick={handleCancelReservation}>
+                              Cancelar reserva
+                            </Button>
+                          )}
                         </>
                       ) : (
                         <p className="text-sm text-brand-dark/50">Sin acciones disponibles para tu rol.</p>

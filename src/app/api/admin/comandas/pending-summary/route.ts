@@ -8,9 +8,8 @@ import { startOfTodayCR } from "@/lib/crDate";
 /**
  * Cuántas comandas quedan sin cobrar, para el contador del menú y el aviso del punto de venta.
  *
- * Alcance por rol: el mesero ve solo las suyas —es lo que le sirve para no irse con una mesa sin
- * cobrar—, mientras que el admin y la caja ven las de todos, porque son quienes cobran y quienes
- * tienen que saber qué mesa quedó colgando de quién. Por eso `byWaiter` solo viaja para ellos.
+ * Todos los roles ven las de todo el personal: así cualquiera sabe qué mesa quedó colgando y de
+ * quién, para poder cobrarla o avisar. El desglose `byWaiter` viaja para todos.
  *
  * Es una consulta de conteo que la pantalla repite cada medio minuto: devuelve números, no las
  * comandas, y no toca nada.
@@ -24,12 +23,9 @@ export async function GET(request: NextRequest) {
   const deniedPlan = await requirePremium(session.tenantId);
   if (deniedPlan) return deniedPlan;
 
-  const onlyMine = session.role === "mesero";
-
   const comandas = await Comanda.find({
     tenantId: session.tenantId,
     status: { $in: COMANDA_OPEN_STATUSES },
-    ...(onlyMine ? { waiterId: session.userId } : {}),
   })
     .select("waiterId waiterName tableId sentAt")
     .lean() as Pick<IComanda, "waiterId" | "waiterName" | "tableId" | "sentAt">[];
@@ -63,23 +59,19 @@ export async function GET(request: NextRequest) {
   const minutesSince = (d: Date) => Math.floor((now - d.getTime()) / 60000);
 
   return NextResponse.json({
-    scope: onlyMine ? "mine" : "all",
+    scope: "all",
     total: comandas.length,
     mine,
     tables: tables.size,
     fromPreviousDays,
     oldestMinutes: oldestSentAt ? minutesSince(oldestSentAt) : null,
-    // El mesero ya sabe que todas son suyas; mandarle el desglose sería decirle cuánto lleva
-    // pendiente cada compañera, que no es asunto de su pantalla.
-    byWaiter: onlyMine
-      ? []
-      : Array.from(byWaiter.values())
-          .map((w) => ({
-            waiterId: w.waiterId,
-            waiterName: w.waiterName,
-            count: w.count,
-            oldestMinutes: minutesSince(w.oldestSentAt),
-          }))
-          .sort((a, b) => b.oldestMinutes - a.oldestMinutes),
+    byWaiter: Array.from(byWaiter.values())
+      .map((w) => ({
+        waiterId: w.waiterId,
+        waiterName: w.waiterName,
+        count: w.count,
+        oldestMinutes: minutesSince(w.oldestSentAt),
+      }))
+      .sort((a, b) => b.oldestMinutes - a.oldestMinutes),
   });
 }
