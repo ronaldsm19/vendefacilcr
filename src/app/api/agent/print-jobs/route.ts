@@ -14,6 +14,24 @@ import { PRINT_JOB_LEASE_MS, PRINT_JOB_MAX_ATTEMPTS } from "@/lib/printQueue";
 
 export const dynamic = "force-dynamic";
 
+/**
+ * Espera larga: si no hay nada que imprimir, la respuesta se sostiene hasta HOLD_MS revisando la
+ * cola cada CHECK_MS, en vez de contestar "vacío" al instante. El agente vuelve a preguntar 2,5 s
+ * después de cada respuesta, así que sin esto eran ~35 mil llamadas al día por PC y casi toda la
+ * CPU de Vercel. Esperar no gasta CPU (Fluid solo cobra la CPU activa) y una comanda nueva sale
+ * en lo que tarda el siguiente chequeo. Todas las versiones del agente cortan la llamada a los
+ * 10 s, por eso el tope queda en 6 s con margen para la red.
+ */
+const HOLD_MS = 6000;
+const CHECK_MS = 1000;
+
+function sleep(ms: number, signal: AbortSignal) {
+  return new Promise<void>((resolve) => {
+    const t = setTimeout(resolve, ms);
+    signal.addEventListener("abort", () => { clearTimeout(t); resolve(); }, { once: true });
+  });
+}
+
 export async function GET(request: NextRequest) {
   const auth = await authenticateAgent(request);
   if (!auth.ok) return auth.response;
@@ -24,6 +42,20 @@ export async function GET(request: NextRequest) {
   let limit = parseInt(request.nextUrl.searchParams.get("limit") ?? "5", 10);
   if (!Number.isFinite(limit) || limit < 1) limit = 5;
   if (limit > 20) limit = 20;
+
+  const holdUntil = Date.now() + HOLD_MS;
+  for (;;) {
+    const cutoff = new Date(Date.now() - PRINT_JOB_LEASE_MS);
+    const hasWork = await PrintJob.exists({
+      tenantId,
+      $or: [{ status: "pending" }, { status: "printing", claimedAt: { $lte: cutoff } }],
+    });
+    if (hasWork || request.signal.aborted || Date.now() + CHECK_MS > holdUntil) break;
+    await sleep(CHECK_MS, request.signal);
+  }
+  // El agente ya cortó la llamada: no reclamar trabajos que nadie va a recibir (quedarían
+  // "imprimiendo" hasta que venza el plazo de 2 min).
+  if (request.signal.aborted) return new NextResponse(null, { status: 204 });
 
   const now = new Date();
   const leaseCutoff = new Date(now.getTime() - PRINT_JOB_LEASE_MS);

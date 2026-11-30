@@ -13,7 +13,7 @@ import { readComandaConfig } from "@/lib/comandaConfig";
 import { publicLock } from "@/lib/cobroLock";
 
 /**
- * El agente de la PC toma cada comanda en pocos segundos (consulta cada 2,5 s). Una que lleva
+ * El agente de la PC toma cada comanda en pocos segundos (la nube le sostiene cada consulta hasta 6 s y avisa apenas hay una). Una que lleva
  * más de esto esperando significa que nadie la está tomando: el agente está apagado, trabado o
  * con el token equivocado, y en la cocina no salió nada.
  */
