@@ -54,6 +54,12 @@ interface CashWithdrawal {
   date: string;
 }
 
+interface CashDeposit {
+  amount: number;
+  note?: string;
+  date: string;
+}
+
 interface OpeningCorrection {
   field: "openingAmount" | "countedAmount";
   previousAmount?: number;
@@ -84,6 +90,8 @@ interface CashCloseRow {
   openingCorrections?: OpeningCorrection[];
   withdrawals?: CashWithdrawal[];
   withdrawalsTotal?: number;
+  deposits?: CashDeposit[];
+  depositsTotal?: number;
   cashLeft?: number;
   salesList?: { ticketNumber: number; total: number }[];
   sectionsSummary?: SectionTotal[];
@@ -100,6 +108,7 @@ interface CashSessionData {
   openingDifference?: number;
   openingCorrections?: OpeningCorrection[];
   withdrawals: CashWithdrawal[];
+  deposits?: CashDeposit[];
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -168,6 +177,9 @@ export default function CierreDeCajaPage() {
   const [withdrawLeft, setWithdrawLeft]     = useState(0);
   const [withdrawNote, setWithdrawNote]     = useState("");
   const [withdrawing, setWithdrawing]       = useState(false);
+  const [depositAmount, setDepositAmount]   = useState(0);
+  const [depositNote, setDepositNote]       = useState("");
+  const [depositing, setDepositing]         = useState(false);
   const [cashLeft, setCashLeft]             = useState(0);
   const [cashLeftTouched, setCashLeftTouched] = useState(false);
   const [notes, setNotes]                   = useState("");
@@ -208,12 +220,15 @@ export default function CierreDeCajaPage() {
   const totalContado = DENOMS.reduce((s, d) => s + d.valor * (counts[d.valor] ?? 0), 0);
   const withdrawalsList = session.open?.withdrawals ?? [];
   const withdrawalsTotal = withdrawalsList.reduce((s, w) => s + (w.amount ?? 0), 0);
+  const depositsList = session.open?.deposits ?? [];
+  const depositsTotal = depositsList.reduce((s, d) => s + (d.amount ?? 0), 0);
 
   const todayClose = closes.find((c) => c._id === todayCloseId) ?? null;
   const editingClose = closes.find((c) => c._id === editingCloseId) ?? null;
   const efectivoEsperado = expectedCash({
     openingAmount: session.open?.openingAmount,
     paymentBreakdown: today?.paymentBreakdown,
+    depositsTotal,
     withdrawalsTotal,
   });
   const diferencia = totalContado - efectivoEsperado;
@@ -317,6 +332,25 @@ export default function CierreDeCajaPage() {
     }
   }
 
+  async function handleDeposit() {
+    if (depositAmount <= 0) return;
+    setDepositing(true);
+    try {
+      const res = await fetch("/api/admin/cash-session/deposit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amount: depositAmount, note: depositNote }),
+      });
+      if (res.ok) {
+        setDepositAmount(0);
+        setDepositNote("");
+        await loadData();
+      }
+    } finally {
+      setDepositing(false);
+    }
+  }
+
   async function handleClosingWithdrawal() {
     const base = totalContado > 0 ? totalContado : efectivoEsperado;
     const amount = base - cashLeft;
@@ -369,6 +403,8 @@ export default function CierreDeCajaPage() {
           openingAmount:    session.open?.openingAmount ?? 0,
           withdrawals:      session.open?.withdrawals ?? [],
           withdrawalsTotal,
+          deposits:         session.open?.deposits ?? [],
+          depositsTotal,
           cashLeft,
           salesList: today.sales.map((s) => ({ ticketNumber: s.ticketNumber ?? 0, total: s.total })),
           notes,
@@ -422,6 +458,8 @@ export default function CierreDeCajaPage() {
       openingAmount: todayClose?.openingAmount ?? session.open?.openingAmount ?? 0,
       withdrawals: todayClose?.withdrawals ?? session.open?.withdrawals ?? [],
       withdrawalsTotal: todayClose?.withdrawalsTotal ?? withdrawalsTotal,
+      deposits: todayClose?.deposits ?? session.open?.deposits ?? [],
+      depositsTotal: todayClose?.depositsTotal ?? depositsTotal,
       cashLeft: todayClose?.cashLeft ?? cashLeft,
       salesList: today.sales.map((s) => ({ ticketNumber: s.ticketNumber ?? 0, total: s.total })),
       notes: todayClose?.notes ?? notes,
@@ -445,6 +483,8 @@ export default function CierreDeCajaPage() {
       openingAmount: c.openingAmount,
       withdrawals: c.withdrawals,
       withdrawalsTotal: c.withdrawalsTotal,
+      deposits: c.deposits,
+      depositsTotal: c.depositsTotal,
       cashLeft: c.cashLeft,
       salesList: c.salesList,
       sectionsSummary: c.sectionsSummary,
@@ -524,6 +564,8 @@ export default function CierreDeCajaPage() {
                     openingAmount: todayClose?.openingAmount ?? 0,
                     withdrawals: todayClose?.withdrawals ?? [],
                     withdrawalsTotal: todayClose?.withdrawalsTotal ?? withdrawalsTotal,
+                    deposits: todayClose?.deposits ?? [],
+                    depositsTotal: todayClose?.depositsTotal ?? depositsTotal,
                     cashLeft: todayClose?.cashLeft ?? cashLeft,
                     salesList: today!.sales.map((s) => ({ ticketNumber: s.ticketNumber ?? 0, total: s.total })),
                     notes: todayClose?.notes ?? notes,
@@ -655,7 +697,7 @@ export default function CierreDeCajaPage() {
               {session.open && (
                 <section className="bg-white rounded-2xl border border-brand-muted p-4 space-y-3 no-print">
                   <div className="flex items-center justify-between">
-                    <h2 className="font-semibold text-brand-dark">Retiros de caja</h2>
+                    <h2 className="font-semibold text-brand-dark">Movimientos de caja</h2>
                     <span className="flex items-center gap-1.5 text-xs text-brand-dark/50">
                       C. inicial: <span className="font-semibold text-brand-dark">{fmt(session.open.openingAmount)}</span>
                       <Button
@@ -703,6 +745,22 @@ export default function CierreDeCajaPage() {
                     </div>
                   )}
 
+                  {depositsList.length > 0 && (
+                    <div className="space-y-1">
+                      {depositsList.map((dep, i) => (
+                        <div key={`dep-${i}`} className="flex items-center justify-between gap-2 text-sm border-b border-gray-50 py-1">
+                          <div>
+                            <span className="text-brand-dark/60 font-mono text-xs">{fmtTime(dep.date)}</span>
+                            <span className="ml-1.5 text-emerald-600 text-[10px] font-medium">Ingreso</span>
+                            {dep.note && <span className="ml-1.5 text-brand-dark/40 text-xs">{dep.note}</span>}
+                          </div>
+                          <p className="font-semibold text-emerald-600 text-xs text-right">+{fmt(dep.amount)}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <p className="text-xs font-semibold text-brand-dark/70 pt-1">Retiro de caja</p>
                   <div className="grid grid-cols-3 gap-2">
                     {[
                       { label: "Retirar",        value: withdrawAmount, set: (v: number) => setWithdrawAmount(v) },
@@ -731,6 +789,36 @@ export default function CierreDeCajaPage() {
                     {withdrawing && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                     Registrar retiro
                   </Button>
+
+                  <div className="border-t border-brand-muted/50 pt-3 space-y-2">
+                    <p className="text-xs font-semibold text-emerald-700">Ingreso de efectivo</p>
+                    <p className="text-[10px] text-brand-dark/40 -mt-1">
+                      Para menudo o cambio que entra a la gaveta durante el día. Suma al efectivo esperado.
+                    </p>
+                    <div className="grid grid-cols-3 gap-2">
+                      <div>
+                        <label className="block text-xs font-medium text-brand-dark mb-1">Ingresar</label>
+                        <input
+                          type="number" min={0} step={1}
+                          value={depositAmount || ""} placeholder="0"
+                          onChange={(e) => setDepositAmount(Math.max(0, Number(e.target.value)))}
+                          className="w-full border border-brand-muted rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:border-brand-pink"
+                        />
+                      </div>
+                      <div className="col-span-2">
+                        <label className="block text-xs font-medium text-brand-dark mb-1">Nota</label>
+                        <input
+                          type="text" value={depositNote} placeholder="Ej: menudo para vuelto"
+                          onChange={(e) => setDepositNote(e.target.value)}
+                          className="w-full border border-brand-muted rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:border-brand-pink"
+                        />
+                      </div>
+                    </div>
+                    <Button variant="secondary" onClick={handleDeposit} disabled={depositing || depositAmount <= 0} className="gap-2 text-sm w-full">
+                      {depositing && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                      Registrar ingreso
+                    </Button>
+                  </div>
                 </section>
               )}
             </div>
@@ -804,6 +892,20 @@ export default function CierreDeCajaPage() {
                     <span>Efectivo esperado en caja</span>
                     <span className="tabular-nums font-medium text-brand-dark">{fmt(efectivoEsperado)}</span>
                   </div>
+                  {depositsTotal > 0 && (
+                    <div className="flex justify-between text-[11px] text-brand-dark/40">
+                      <span>Incluye ingresos de efectivo</span>
+                      <span className="tabular-nums">+{fmt(depositsTotal)}</span>
+                    </div>
+                  )}
+                  {efectivoEsperado < 0 && (
+                    <div className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] text-amber-800">
+                      El efectivo esperado salió negativo. Casi siempre es porque la caja inicial de hoy
+                      ({fmt(session.open?.openingAmount ?? 0)}) quedó más baja que el efectivo real —el cierre
+                      anterior dejó de menos— o entró menudo sin registrarlo. Corregí la caja inicial con el
+                      lápiz de arriba, o registrá lo que entró con Ingreso de efectivo.
+                    </div>
+                  )}
                   {totalContado > 0 && (
                     <div className={`flex justify-between items-center text-xs font-semibold rounded-lg px-3 py-2 ${
                       diferencia === 0
@@ -998,6 +1100,11 @@ export default function CierreDeCajaPage() {
                       className="w-full border border-brand-muted rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:border-brand-pink"
                     />
                     <p className="text-[10px] text-brand-dark/40 mt-0.5">Caja inicial de mañana</p>
+                    {totalContado > 0 && cashLeft > totalContado && (
+                      <p className="text-[10px] text-amber-600 mt-0.5">
+                        Estás dejando más ({fmt(cashLeft)}) de lo que contaste ({fmt(totalContado)}).
+                      </p>
+                    )}
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-brand-dark mb-1">Observaciones</label>
@@ -1236,6 +1343,8 @@ export default function CierreDeCajaPage() {
                           openingAmount: c.openingAmount,
                           withdrawals: c.withdrawals,
                           withdrawalsTotal: c.withdrawalsTotal,
+                          deposits: c.deposits,
+                          depositsTotal: c.depositsTotal,
                           cashLeft: c.cashLeft,
                           salesList: c.salesList,
                           notes: c.notes,

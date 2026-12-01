@@ -16,6 +16,7 @@ export interface EditableCashClose {
   openingAmount?: number;
   paymentBreakdown: { efectivo: number; sinpe: number; tarjeta: number };
   withdrawalsTotal?: number;
+  depositsTotal?: number;
   cashLeft?: number;
   notes?: string;
   arqueo?: { denominaciones?: { valor: number; cantidad: number }[] };
@@ -137,6 +138,7 @@ export default function EditCashCloseDialog({ close, canEditCashLeft, onClose, o
   const summary = [
     { label: "Caja inicial",     value: fmt(close.openingAmount ?? 0) },
     { label: "Efectivo vendido", value: fmt(close.paymentBreakdown?.efectivo ?? 0) },
+    ...((close.depositsTotal ?? 0) > 0 ? [{ label: "Ingresos", value: `+${fmt(close.depositsTotal ?? 0)}` }] : []),
     { label: "Retiros",          value: `−${fmt(close.withdrawalsTotal ?? 0)}` },
     { label: "Esperado",         value: fmt(esperado) },
   ];

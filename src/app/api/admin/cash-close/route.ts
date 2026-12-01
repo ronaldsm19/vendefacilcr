@@ -39,7 +39,8 @@ export async function POST(request: NextRequest) {
 
   const { closeDate, salesTotal, paymentBreakdown,
           expensesTotal, profit, productsSummary, arqueo,
-          openingAmount, withdrawals, withdrawalsTotal, cashLeft, salesList, notes,
+          openingAmount, withdrawals, withdrawalsTotal, deposits, depositsTotal,
+          cashLeft, salesList, notes,
           cardReconciliation, sinpeReconciliation } = body;
 
   // Cuadre del datáfono. Lo esperado se recalcula de las ventas del día: si saliera del cuerpo de
@@ -111,6 +112,8 @@ export async function POST(request: NextRequest) {
     openingCorrections: open?.openingCorrections ?? [],
     withdrawals:      withdrawals      ?? [],
     withdrawalsTotal: withdrawalsTotal ?? 0,
+    deposits:         deposits         ?? [],
+    depositsTotal:    depositsTotal    ?? 0,
     cashLeft:         cashLeft         ?? 0,
     salesList:        salesList        ?? [],
     notes:            notes            ?? "",

@@ -378,6 +378,8 @@ export interface CashCloseTicketData {
   openingAmount?: number;
   withdrawals?: { amount: number; leftAmount: number; note?: string; date: Date | string }[];
   withdrawalsTotal?: number;
+  deposits?: { amount: number; note?: string; date: Date | string }[];
+  depositsTotal?: number;
   cashLeft?: number;
   salesList?: { ticketNumber: number; total: number }[];
   notes?: string;
@@ -391,7 +393,9 @@ export function buildCashCloseRows(d: CashCloseTicketData, cfg: TicketConfigData
   const withdrawalsTotal = d.withdrawalsTotal ?? withdrawals.reduce((s, w) => s + (w.amount ?? 0), 0);
   const cashLeft = d.cashLeft ?? 0;
   const salesList = d.salesList ?? [];
-  const ingresosTotal = openingAmount + d.salesTotal;
+  const deposits = d.deposits ?? [];
+  const depositsTotal = d.depositsTotal ?? deposits.reduce((s, dep) => s + (dep.amount ?? 0), 0);
+  const ingresosTotal = openingAmount + d.salesTotal + depositsTotal;
   const salidasTotal = d.expensesTotal + withdrawalsTotal;
   const totalGeneral = ingresosTotal - salidasTotal;
 
@@ -412,6 +416,11 @@ export function buildCashCloseRows(d: CashCloseTicketData, cfg: TicketConfigData
   rows.push({ t: "lr", left: "  C.Inicial", right: money(openingAmount) });
   for (const s of salesList) {
     rows.push({ t: "lr", left: `  #${s.ticketNumber || "-"}`, right: money(s.total) });
+  }
+  for (const dep of deposits) {
+    const label = clip(`  Ingreso ${fmtTime(dep.date)}`, 22);
+    rows.push({ t: "lr", left: label, right: money(dep.amount) });
+    if (dep.note) rows.push({ t: "left", text: clip(`    ${dep.note}`, 34), size: 7 });
   }
   rows.push({ t: "divider" });
   rows.push({ t: "lr", left: "  Total", right: money(ingresosTotal), bold: true });

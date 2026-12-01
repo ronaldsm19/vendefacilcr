@@ -39,15 +39,20 @@ export interface Arqueo {
 }
 
 /**
- * Efectivo que debería haber en la gaveta al cerrar: caja inicial + ventas en efectivo − retiros.
- * Con los datos guardados de un cierre da el mismo "esperado" que se calculó al cerrarlo.
+ * Efectivo que debería haber en la gaveta al cerrar: caja inicial + ventas en efectivo
+ * + ingresos de efectivo − retiros. Con los datos guardados de un cierre da el mismo
+ * "esperado" que se calculó al cerrarlo.
  */
 export function expectedCash(c: {
   openingAmount?: number;
   paymentBreakdown?: { efectivo?: number };
+  depositsTotal?: number;
   withdrawalsTotal?: number;
 }): number {
-  return (c.openingAmount ?? 0) + (c.paymentBreakdown?.efectivo ?? 0) - (c.withdrawalsTotal ?? 0);
+  return (c.openingAmount ?? 0)
+    + (c.paymentBreakdown?.efectivo ?? 0)
+    + (c.depositsTotal ?? 0)
+    - (c.withdrawalsTotal ?? 0);
 }
 
 /**

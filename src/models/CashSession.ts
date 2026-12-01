@@ -8,6 +8,13 @@ export interface ICashWithdrawal {
   date: Date;
 }
 
+/** Ingreso de efectivo a la gaveta durante el turno (menudo/cambio, vuelto que se repone, etc.). */
+export interface ICashDeposit {
+  amount: number;
+  note?: string;
+  date: Date;
+}
+
 export interface ICashSession {
   _id: string;
   tenantId: string;
@@ -19,6 +26,7 @@ export interface ICashSession {
   openingDifference?: number;
   openingCorrections: ICashOpeningCorrection[];
   withdrawals: ICashWithdrawal[];
+  deposits: ICashDeposit[];
   closedAt?: Date;
   cashLeft?: number;
   closeId?: string;
@@ -42,6 +50,14 @@ const CashSessionSchema = new Schema(
         leftAmount: { type: Number, required: true },
         note:       { type: String, default: "" },
         date:       { type: Date, required: true },
+      }],
+      default: [],
+    },
+    deposits: {
+      type: [{
+        amount: { type: Number, required: true },
+        note:   { type: String, default: "" },
+        date:   { type: Date, required: true },
       }],
       default: [],
     },

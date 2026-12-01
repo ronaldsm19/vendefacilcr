@@ -17,6 +17,7 @@ interface CloseLean {
   openingAmount?: number;
   paymentBreakdown?: { efectivo?: number; sinpe?: number };
   withdrawalsTotal?: number;
+  depositsTotal?: number;
   cashLeft?: number;
   cardReconciliation?: CardReconciliation;
   sinpeReconciliation?: SinpeReconciliation;
@@ -49,7 +50,7 @@ export async function PUT(
   const { arqueo, cashLeft, notes, password, cardReconciliation, sinpeReconciliation } = body as Record<string, unknown>;
 
   const existing = await CashClose.findOne({ _id: id, tenantId: session.tenantId })
-    .select("closeNumber openingAmount paymentBreakdown withdrawalsTotal cashLeft cardReconciliation sinpeReconciliation")
+    .select("closeNumber openingAmount paymentBreakdown withdrawalsTotal depositsTotal cashLeft cardReconciliation sinpeReconciliation")
     .lean() as CloseLean | null;
   if (!existing) return NextResponse.json({ error: "Cierre no encontrado" }, { status: 404 });
 

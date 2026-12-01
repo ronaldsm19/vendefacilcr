@@ -28,6 +28,12 @@ export interface ICashWithdrawal {
   date: Date;
 }
 
+export interface ICashDeposit {
+  amount: number;
+  note?: string;
+  date: Date;
+}
+
 export interface ISaleListItem {
   ticketNumber: number;
   total: number;
@@ -56,6 +62,8 @@ export interface ICashClose {
   openingCorrections: ICashOpeningCorrection[];
   withdrawals: ICashWithdrawal[];
   withdrawalsTotal: number;
+  deposits: ICashDeposit[];
+  depositsTotal: number;
   cashLeft: number;
   salesList: ISaleListItem[];
   notes?: string;
@@ -148,6 +156,15 @@ const CashCloseSchema = new Schema(
       default: [],
     },
     withdrawalsTotal: { type: Number, default: 0 },
+    deposits: {
+      type: [{
+        amount: { type: Number, required: true },
+        note:   { type: String, default: "" },
+        date:   { type: Date, required: true },
+      }],
+      default: [],
+    },
+    depositsTotal:    { type: Number, default: 0 },
     cashLeft:         { type: Number, default: 0 },
     salesList: {
       type: [{
