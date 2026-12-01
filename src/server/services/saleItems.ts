@@ -4,6 +4,7 @@ import type { IComandaItem } from "@/models/Comanda";
 import { ServiceError } from "@/server/errors";
 import { extraQty, extrasKey, lineTotal, normalizeExtras, serviceBaseOf, type LineExtra } from "@/lib/pricing";
 import { normalizeOpenPrice, normalizeWeightKg } from "@/lib/soldBy";
+import { unitCostFor } from "@/lib/productReport";
 
 export interface SaleItemRecord {
   productId: string;
@@ -13,6 +14,8 @@ export interface SaleItemRecord {
   extras: LineExtra[];
   /** Producto por kilo: peso de cada pieza; unitPrice es el precio del kilo. */
   weightKg?: number;
+  /** Costo de UNA unidad el día de la venta; lo pone attachUnitCosts. */
+  unitCost?: number;
   lineTotal: number;      // (base + extras) × cantidad, calculado acá con src/lib/pricing.ts
 }
 
@@ -190,4 +193,45 @@ export function checkComandaLines(
   });
   if (used.size !== expected.size) throw mismatch();
   return out;
+}
+
+/** Línea que ya tenía una venta, para conservarle el costo con que se vendió al editarla. */
+export interface CostedLine {
+  productId: string;
+  weightKg?: number;
+  unitCost?: number;
+}
+
+function costKey(l: { productId: string; weightKg?: number }): string {
+  return `${l.productId}|${l.weightKg || ""}`;
+}
+
+/**
+ * Le anota a cada línea lo que le cuesta al negocio UNA unidad, según el costo del producto en este
+ * momento, para que los reportes de ganancia no cambien cuando después suba el costo. Las líneas de
+ * `prior` (las que la venta ya tenía) conservan el costo con que se vendieron. Un producto que ya
+ * no está en el catálogo queda sin costo.
+ */
+export async function attachUnitCosts<T extends { productId: string; weightKg?: number }>(
+  tenantId: string,
+  items: T[],
+  prior: CostedLine[] = [],
+): Promise<(T & { unitCost?: number })[]> {
+  const kept = new Map<string, number>();
+  for (const p of prior) {
+    if (typeof p.unitCost === "number" && p.unitCost >= 0 && !kept.has(costKey(p))) kept.set(costKey(p), p.unitCost);
+  }
+  const ids = Array.from(new Set(items.map((i) => i.productId).filter((id) => mongoose.isValidObjectId(id))));
+  const docs = ids.length > 0
+    ? await Product.find({ _id: { $in: ids }, tenantId }).select("cost").lean() as Array<{ _id: unknown; cost?: number }>
+    : [];
+  const costById = new Map(docs.map((p) => [String(p._id), p.cost ?? 0]));
+
+  return items.map((item) => {
+    const keptCost = kept.get(costKey(item));
+    if (keptCost !== undefined) return { ...item, unitCost: keptCost };
+    const cost = costById.get(item.productId);
+    if (cost === undefined) return item;
+    return { ...item, unitCost: unitCostFor(cost, item.weightKg) };
+  });
 }

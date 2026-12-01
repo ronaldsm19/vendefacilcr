@@ -1,7 +1,7 @@
 import {
   BookCheck, BookOpen, Boxes, CircleHelp, ClipboardList, Clock, Contact, CreditCard, FlaskConical, House,
   LayoutGrid, MonitorCheck, Package, Palette, PiggyBank, Plus, Receipt, Settings, ShoppingBag,
-  ShoppingCart, Tag, TrendingUp, UserCircle, Users, UsersRound, Wallet, Warehouse,
+  ShoppingCart, Tag, TrendingUp, Truck, UserCircle, Users, UsersRound, Wallet, Warehouse,
   type LucideIcon,
 } from "lucide-react";
 import type { PlanKey } from "@/lib/billing";
@@ -59,6 +59,7 @@ export const NAV_GROUPS: NavGroup[] = [
     id: "finanzas", label: "Finanzas", icon: PiggyBank, items: [
       { segment: "finanzas", label: "Finanzas", icon: TrendingUp, feature: "finanzas", desc: "Cuánto entró, cuánto salió y cuánto te quedó." },
       { segment: "gastos", label: "Gastos", icon: Receipt, feature: "gastos", desc: "Anotar lo que pagás: proveedores, luz, alquiler." },
+      { segment: "proveedores", label: "Proveedores", icon: Truck, feature: "finanzas", desc: "A quién le comprás, lo que te deja cada uno y cuánto le debés por lo vendido." },
     ],
   },
   {
@@ -112,7 +113,8 @@ export const NAV_ACTIONS: NavAction[] = [
   { label: "Imprimir etiquetas con código de barras", segment: "productos", icon: Tag, keywords: "codigo barras etiqueta bascula peso imprimir" },
   { label: "Cambiar la foto de portada", segment: "configuracion", tab: "portada", tabLabel: "Portada", icon: Palette, keywords: "portada foto imagen tienda banner redes" },
   { label: "Ajustar el ticket", segment: "configuracion", tab: "ticket", tabLabel: "Ticket", icon: Receipt, keywords: "tiquete ticket impresora factura recibo" },
-  { label: "Ver cuánto vendí", segment: "finanzas", icon: TrendingUp, keywords: "ventas ganancias reporte ingresos utilidad" },
+  { label: "Ver cuánto vendí", segment: "finanzas", icon: TrendingUp, keywords: "ventas ganancias reporte ingresos utilidad pdf producto excel" },
+  { label: "Agregar un proveedor o anotar una entrega", segment: "proveedores", icon: Truck, keywords: "proveedor proveedores consignacion entrega mercaderia liquidacion pagar" },
   { label: "Ver las horas del personal", segment: "jornada", icon: Clock, keywords: "horas marcas entrada salida asistencia" },
   { label: "Pagar la mensualidad", segment: "mensualidad", icon: CreditCard, keywords: "pago mensualidad comprobante sinpe plan factura" },
   { label: "Cambiar mi contraseña", segment: "perfil", icon: UserCircle, keywords: "contrasena clave perfil seguridad" },

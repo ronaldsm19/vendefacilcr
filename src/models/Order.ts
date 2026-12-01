@@ -11,6 +11,8 @@ export interface IOrderItem {
   itemToppings?: string[][];
   extras?:      LineExtra[];  // copia congelada de los extras (aplican a toda la línea)
   subtotal:     number;
+  /** Lo que le costaba al negocio UNA unidad el día del pedido. Pedidos viejos no lo tienen. */
+  unitCost?:    number;
 }
 
 export interface IOrder {
@@ -41,6 +43,7 @@ const OrderItemSchema = new Schema({
   itemToppings: { type: [[String]], default: undefined },   // obsoleto (pedidos viejos)
   extras:       { type: [LineExtraSchema], default: [] },
   subtotal:     { type: Number, required: true },
+  unitCost:     { type: Number, min: 0 },
 }, { _id: false });
 
 const OrderSchema = new Schema(

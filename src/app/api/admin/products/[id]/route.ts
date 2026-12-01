@@ -7,6 +7,7 @@ import { isStation } from "@/lib/station";
 import { normalizeExtras } from "@/lib/pricing";
 import { ensureExtrasMigrated } from "@/server/services/productExtras";
 import { barcodeConflict, resolveBarcode } from "@/server/services/productBarcodes";
+import { resolveProductSupply } from "@/server/services/suppliers";
 import { serviceErrorResponse } from "@/lib/serviceResponse";
 import { isSoldBy } from "@/lib/soldBy";
 import { safeUpdate } from "@/lib/safeUpdate";
@@ -78,6 +79,14 @@ export async function PUT(
   if (body.barcode !== undefined) {
     try {
       body.barcode = await resolveBarcode(session.tenantId, body.barcode, id);
+    } catch (err) {
+      return serviceErrorResponse(err);
+    }
+  }
+  // Proveedor y forma de compra: igual que el código, sin permiso completo ya se descartaron arriba.
+  if (body.supplierId !== undefined || body.purchaseMode !== undefined) {
+    try {
+      Object.assign(body, await resolveProductSupply(session.tenantId, body));
     } catch (err) {
       return serviceErrorResponse(err);
     }

@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useRef } from "react";
+import SupplyFields from "@/components/admin/proveedores/SupplyFields";
+import type { PurchaseMode } from "@/lib/purchaseMode";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import type { IProduct, ProductExtra } from "@/models/Product";
@@ -49,6 +51,8 @@ export default function ProductForm({ initial, onSave, onCancel, saving, showSta
     chargesService: !(initial?.noService ?? false),
     deliveryNote: initial?.deliveryNote ?? "",
     barcode:      initial?.barcode      ?? "",
+    supplierId:   initial?.supplierId   ?? "",
+    purchaseMode: (initial?.purchaseMode ?? "") as PurchaseMode | "",
   });
   const openPrice = form.soldBy === "libre";
   const priceLabel = form.soldBy === "kg" ? "Precio por kilo (₡) *" : openPrice ? "Precio sugerido (₡)" : "Precio de venta (₡) *";
@@ -312,6 +316,14 @@ export default function ProductForm({ initial, onSave, onCancel, saving, showSta
           />
         </div>
       </div>
+
+      {full && (
+        <SupplyFields
+          supplierId={form.supplierId}
+          purchaseMode={form.purchaseMode}
+          onChange={(next) => setForm({ ...form, ...next })}
+        />
+      )}
 
       {/* Categoría */}
       <div>

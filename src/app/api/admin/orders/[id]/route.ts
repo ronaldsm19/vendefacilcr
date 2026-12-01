@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 import { connectToDatabase } from "@/lib/mongodb";
 import { Order } from "@/models/Order";
 import { getSession, requireFeature } from "@/lib/auth";
-import { normalizeOrderItems, parseOrderedAt } from "@/server/services/orderItems";
+import { normalizeOrderItems, parseOrderedAt, withOrderCosts } from "@/server/services/orderItems";
 import { safeUpdate } from "@/lib/safeUpdate";
 
 // El listado de ventas solo trae la cantidad de ítems: editar un pedido lo carga completo de acá.
@@ -40,7 +40,9 @@ export async function PATCH(
   if (body.items !== undefined) {
     const items = normalizeOrderItems(body.items);
     if (!items) return NextResponse.json({ error: "Extras inválidos en algún producto" }, { status: 400 });
-    body.items = items;
+    // Lo que el pedido ya tenía conserva el costo con que se anotó; lo nuevo toma el de hoy.
+    const before = await Order.findOne({ _id: id, tenantId: session.tenantId }).select("items").lean<{ items?: { productId: string; unitCost?: number }[] } | null>();
+    body.items = await withOrderCosts(session.tenantId, items, before?.items ?? []);
   }
   const orderedAt = parseOrderedAt(body.orderedAt);
   if (orderedAt === "invalid") return NextResponse.json({ error: "Fecha del pedido inválida" }, { status: 400 });

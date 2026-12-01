@@ -4,7 +4,7 @@ import { connectToDatabase } from "@/lib/mongodb";
 import { Order } from "@/models/Order";
 import { Product } from "@/models/Product";
 import { getSession, requireFeature } from "@/lib/auth";
-import { normalizeOrderItems, parseOrderedAt } from "@/server/services/orderItems";
+import { normalizeOrderItems, parseOrderedAt, withOrderCosts } from "@/server/services/orderItems";
 
 export async function GET(request: NextRequest) {
   const session = await getSession(request);
@@ -61,7 +61,8 @@ export async function POST(request: NextRequest) {
     tenantId: session.tenantId,
     customerName,
     phone,
-    items,
+    // El costo de hoy queda guardado en cada línea para los reportes de ganancia.
+    items: await withOrderCosts(session.tenantId, items),
     total:     Number(total),
     paid:      paid ?? false,
     orderedAt: orderedAt ?? new Date(),

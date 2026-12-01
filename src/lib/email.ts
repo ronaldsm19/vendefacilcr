@@ -410,3 +410,43 @@ export function saleReceiptEmailHtml({
     <p style="margin:16px 0 0;font-size:12px;color:#15223B80;">Este documento no es un comprobante electrónico de Hacienda.</p>`;
   return layout(`Tu comprobante de ${escapeHtml(businessName)}`, body);
 }
+
+/** Correo con el reporte de ventas (o la liquidación de un proveedor) adjunto en PDF. */
+export function productReportEmailHtml({
+  businessName,
+  title,
+  message,
+  rows,
+  businessContact,
+}: {
+  businessName: string;
+  /** "Liquidación de consignación" o "Reporte de ventas". */
+  title: string;
+  /** Lo que escribió el negocio; los saltos de línea se respetan. */
+  message: string;
+  /** Resumen en renglones: fechas, vendido, total a pagar. */
+  rows: { label: string; value: string }[];
+  businessContact: string;
+}): string {
+  const table = rows
+    .map((r) => `
+      <tr>
+        <td style="padding:8px 0;border-bottom:1px solid #E3E6EC;font-size:14px;color:#15223B99;">${escapeHtml(r.label)}</td>
+        <td style="padding:8px 0 8px 12px;border-bottom:1px solid #E3E6EC;font-size:14px;font-weight:600;color:#15223B;text-align:right;">${escapeHtml(r.value)}</td>
+      </tr>`)
+    .join("");
+  const paragraphs = message
+    .split(/\n+/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l) => `<p style="margin:0 0 12px;">${escapeHtml(l)}</p>`)
+    .join("");
+  const body = `
+    ${paragraphs}
+    <p style="margin:0 0 20px;">Va adjunto el detalle en PDF, de parte de <strong>${escapeHtml(businessName)}</strong>.</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">${table}</table>
+    ${businessContact
+      ? `<p style="margin:24px 0 0;font-size:13px;color:#15223B99;">¿Alguna duda? Respondé este correo o escribí a ${escapeHtml(businessName)}: ${escapeHtml(businessContact)}.</p>`
+      : `<p style="margin:24px 0 0;font-size:13px;color:#15223B99;">¿Alguna duda? Respondé este correo.</p>`}`;
+  return layout(`${escapeHtml(title)} de ${escapeHtml(businessName)}`, body);
+}
