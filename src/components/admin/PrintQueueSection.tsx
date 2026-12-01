@@ -112,7 +112,7 @@ export default function PrintQueueSection() {
   if (lastSeenAt) {
     const seenMs = new Date(lastSeenAt).getTime();
     const seconds = Math.max(0, Math.round((now - seenMs) / 1000));
-    if (seconds <= 15) {
+    if (seconds <= 30) { // el agente se reporta cada ~9 s (espera larga de la nube + 2,5 s)
       agentDot = "bg-emerald-500";
       agentText = `Agente conectado · hace ${seconds} s`;
     } else {
