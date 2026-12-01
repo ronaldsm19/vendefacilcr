@@ -11,7 +11,9 @@ import SectionSalesCard from "@/components/admin/SectionSalesCard";
 import type { SectionTotal } from "@/lib/sections";
 import { useAdminSession } from "@/components/admin/SessionContext";
 import { planAllows } from "@/lib/permissions";
-import { TrendingUp, TrendingDown, DollarSign, Percent } from "lucide-react";
+import { TrendingUp, TrendingDown, DollarSign, Percent, FileText } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import ProductReportDialog from "@/components/admin/reportes/ProductReportDialog";
 
 interface FinanceData {
   summary: { revenue: number; expenses: number; profit: number; margin: number; totalOrders?: number; totalTransactions?: number };
@@ -59,6 +61,7 @@ export default function AdminFinancesPage() {
   const [data, setData] = useState<FinanceData | null>(null);
   const [period, setPeriod] = useState<"week" | "month" | "year">("month");
   const [loading, setLoading] = useState(true);
+  const [reportOpen, setReportOpen] = useState(false);
   const [brandColors, setBrandColors] = useState({ primary: "#6366F1", secondary: "#8B5CF6", accent: "#F59E0B" });
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -101,12 +104,17 @@ export default function AdminFinancesPage() {
 
   return (
     <div ref={containerRef} className="p-4 md:p-8 space-y-8">
+      {reportOpen && <ProductReportDialog onClose={() => setReportOpen(false)} />}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="font-brand text-2xl md:text-3xl font-bold text-brand-dark">Finanzas</h1>
           <p className="text-brand-dark/50 text-sm mt-1">Análisis de ingresos y gastos</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" size="sm" onClick={() => setReportOpen(true)} className="h-10 px-4 text-sm">
+            <FileText className="mr-2 h-4 w-4" aria-hidden="true" />
+            Generar reporte
+          </Button>
           {(["week", "month", "year"] as const).map((p) => (
             <button
               key={p}

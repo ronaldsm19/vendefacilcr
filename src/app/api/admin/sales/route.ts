@@ -9,7 +9,7 @@ import { getSession, requireFeature } from "@/lib/auth";
 import { requirePlan, requirePremium } from "@/lib/plan";
 import { syncTableWithComandas } from "@/lib/tableSync";
 import { computeSaleTotals, isOrderType, readAppliedCharges, readPosCharges, subtotalOf } from "@/lib/pricing";
-import { checkCatalogPrices, checkComandaLines, parseSaleItems, serviceBaseFor, type SaleItemRecord } from "@/server/services/saleItems";
+import { attachUnitCosts, checkCatalogPrices, checkComandaLines, parseSaleItems, serviceBaseFor, type SaleItemRecord } from "@/server/services/saleItems";
 import { serviceErrorResponse } from "@/lib/serviceResponse";
 import { stockUnits } from "@/lib/soldBy";
 import { countInvoiceForCustomer, invoiceSnapshotFor, sendSaleInvoice, type InvoiceSnapshot } from "@/server/services/saleInvoice";
@@ -193,6 +193,8 @@ export async function POST(request: NextRequest) {
     const checkedDirect = await checkCatalogPrices(session.tenantId, direct);
     let li = 0, di = 0;
     saleItems = parsedItems.map((i) => (i.comandaRef ? checkedLinked[li++] : checkedDirect[di++]));
+    // El costo de hoy queda guardado en cada línea para los reportes de ganancia.
+    saleItems = await attachUnitCosts(session.tenantId, saleItems);
   } catch (err) {
     return serviceErrorResponse(err);
   }

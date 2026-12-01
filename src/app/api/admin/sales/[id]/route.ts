@@ -5,7 +5,7 @@ import { Sale } from "@/models/Sale";
 import { Product } from "@/models/Product";
 import { getSession, requireFeature } from "@/lib/auth";
 import { computeSaleTotals, isOrderType, normalizeExtras, subtotalOf } from "@/lib/pricing";
-import { checkCatalogPrices, parseSaleItems, saleLineKey, serviceBaseFor, type SaleItemRecord } from "@/server/services/saleItems";
+import { attachUnitCosts, checkCatalogPrices, parseSaleItems, saleLineKey, serviceBaseFor, type SaleItemRecord } from "@/server/services/saleItems";
 import { serviceErrorResponse } from "@/lib/serviceResponse";
 import { stockUnits } from "@/lib/soldBy";
 import { verifyAuthorizationPassword } from "@/server/services/authorizationPassword";
@@ -72,7 +72,7 @@ export async function PUT(
     .select("items orderType ivaEnabled ivaRate serviceEnabled serviceRate tipEnabled tipAmount deliveryFee invoice.kind invoice.sendCount")
     .lean() as {
       invoice?: { kind?: string; sendCount?: number };
-      items?: { productId: string; unitPrice: number; quantity: number; extras?: unknown; weightKg?: number }[];
+      items?: { productId: string; unitPrice: number; quantity: number; extras?: unknown; weightKg?: number; unitCost?: number }[];
       orderType?: string;
       ivaEnabled?: boolean; ivaRate?: number;
       serviceEnabled?: boolean; serviceRate?: number;
@@ -90,6 +90,8 @@ export async function PUT(
   let saleItems: SaleItemRecord[];
   try {
     saleItems = await checkCatalogPrices(session.tenantId, parsedItems, keep);
+    // Lo que ya estaba conserva el costo con que se vendió; lo nuevo toma el de hoy.
+    saleItems = await attachUnitCosts(session.tenantId, saleItems, existing.items ?? []);
   } catch (err) {
     return serviceErrorResponse(err);
   }

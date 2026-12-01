@@ -174,6 +174,8 @@ export const ROUTE_FEATURES: Record<string, Feature> = {
   clientes:         "clientes",
   gastos:           "gastos",
   finanzas:         "finanzas",
+  // Los proveedores van con Finanzas: mismo permiso y mismo plan.
+  proveedores:      "finanzas",
   pos:              "pos",
   "cierre-de-caja": "cierre-de-caja",
   salon:            "salon",
@@ -198,6 +200,7 @@ export const SECTION_LABELS: Record<string, string> = {
   clientes:         "Clientes",
   gastos:           "Gastos",
   finanzas:         "Finanzas",
+  proveedores:      "Proveedores",
   pos:              "Punto de venta",
   "cierre-de-caja": "Cierre de caja",
   jornada:          "Jornada laboral",

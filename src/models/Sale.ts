@@ -10,6 +10,8 @@ export interface ISaleItem {
   lineTotal: number;      // (unitPrice + extras) × quantity
   extras?: LineExtra[];   // copia congelada; ventas viejas no lo tienen
   weightKg?: number;      // producto por kilo: peso de la pieza (unitPrice = precio del kilo)
+  /** Lo que le costaba al negocio UNA unidad de la línea el día de la venta. Ventas viejas no lo tienen. */
+  unitCost?: number;
 }
 
 export interface ISaleComandaClaim {
@@ -102,6 +104,7 @@ const SaleItemSchema = new Schema(
     lineTotal:   { type: Number, required: true },
     extras:      { type: [LineExtraSchema], default: [] },
     weightKg:    { type: Number, min: 0 },
+    unitCost:    { type: Number, min: 0 },
   },
   { _id: false }
 );

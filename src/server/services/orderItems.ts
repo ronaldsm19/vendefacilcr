@@ -1,4 +1,23 @@
 import { normalizeExtras, type LineExtra } from "@/lib/pricing";
+import { attachUnitCosts, type CostedLine } from "@/server/services/saleItems";
+
+/**
+ * Anota en cada ítem de un pedido lo que le cuesta al negocio una unidad (ver attachUnitCosts). El
+ * costo que venga en el cuerpo de la petición se descarta: solo vale el del catálogo o el que el
+ * pedido ya tenía guardado.
+ */
+export async function withOrderCosts(
+  tenantId: string,
+  items: Record<string, unknown>[],
+  prior: CostedLine[] = [],
+): Promise<Record<string, unknown>[]> {
+  const clean = items.map((i) => {
+    const rest = { ...i };
+    delete rest.unitCost;
+    return { ...rest, productId: typeof i.productId === "string" ? i.productId : "" };
+  });
+  return attachUnitCosts(tenantId, clean, prior);
+}
 
 /**
  * Normaliza los extras de cada ítem de un pedido manual (copia congelada {name, price}). Devuelve

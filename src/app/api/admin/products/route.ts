@@ -8,6 +8,7 @@ import { effectiveStation, isStation } from "@/lib/station";
 import { normalizeExtras } from "@/lib/pricing";
 import { ensureExtrasMigrated } from "@/server/services/productExtras";
 import { barcodeConflict, resolveBarcode } from "@/server/services/productBarcodes";
+import { resolveProductSupply } from "@/server/services/suppliers";
 import { serviceErrorResponse } from "@/lib/serviceResponse";
 import { isSoldBy } from "@/lib/soldBy";
 
@@ -63,8 +64,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Extras inválidos: cada uno necesita nombre y un precio de 0 o más" }, { status: 400 });
   }
   let barcode: string;
+  let supply: Awaited<ReturnType<typeof resolveProductSupply>>;
   try {
     barcode = await resolveBarcode(session.tenantId, body.barcode);
+    supply = await resolveProductSupply(session.tenantId, body);
   } catch (err) {
     return serviceErrorResponse(err);
   }
@@ -85,6 +88,8 @@ export async function POST(request: NextRequest) {
     featured: featured ?? false,
     delivery: delivery ?? false,
     noService: noService === true,
+    supplierId: supply.supplierId ?? "",
+    purchaseMode: supply.purchaseMode ?? "",
     deliveryNote: deliveryNote ?? "",
     stock: typeof stock === "number" ? stock : 0,
     barcode,

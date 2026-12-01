@@ -3,6 +3,7 @@ import { MAX_EXTRA_NAME, type LineExtra } from "@/lib/pricing";
 import { MAX_BARCODE } from "@/lib/barcode";
 import { LABEL_LINE_SIZES, MAX_LABEL_LINE, MAX_LABEL_LOT, type ProductLabelFormat } from "@/lib/productLabel";
 import { SOLD_BY, type SoldBy } from "@/lib/soldBy";
+import { PURCHASE_MODES, type PurchaseMode } from "@/lib/purchaseMode";
 
 export type ProductExtra = LineExtra;
 
@@ -28,6 +29,10 @@ export interface IProduct {
   delivery: boolean;       // si tiene envío disponible
   /** true = a este producto NO se le cobra el servicio (10 %), aunque el negocio lo tenga activo. */
   noService?: boolean;
+  /** Proveedor (Supplier._id) al que se le compra; "" si no tiene. */
+  supplierId?: string;
+  /** Cómo se le compra: "" sin definir, directa, consignacion o propia (src/lib/purchaseMode.ts). */
+  purchaseMode?: PurchaseMode | "";
   deliveryNote: string;    // nota de horarios/costo de envío
   offers: { qty: number; price: number }[];  // ofertas por volumen
   menuSection: "panaderia" | "bebidas" | "";
@@ -126,6 +131,16 @@ const ProductSchema = new Schema(
     },
     deliveryNote: {
       type: String,
+      default: "",
+    },
+    // Opcionales: los productos que ya existen no los tienen y siguen igual.
+    supplierId: {
+      type: String,
+      default: "",
+    },
+    purchaseMode: {
+      type: String,
+      enum: ["", ...PURCHASE_MODES],
       default: "",
     },
     offers: {
