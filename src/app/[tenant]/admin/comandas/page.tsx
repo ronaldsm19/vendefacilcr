@@ -65,6 +65,8 @@ const selectClass = "border border-brand-muted rounded-xl px-3 py-2 text-sm focu
 export default function AdminComandasPage() {
   const { role, tenantSlug } = useAdminSession();
   const router = useRouter();
+  // Todos los roles ven todas las comandas (pestañas, filtro por mesero, pendientes). Las acciones
+  // de caja —reimprimir y cobrar en el POS— siguen siendo de admin y caja.
   const isStaffView = role !== "mesero";
 
   const [tab, setTab] = useState<Tab>("historial");
@@ -103,13 +105,13 @@ export default function AdminComandasPage() {
       params.set("from", from.toISOString());
       params.set("to", to.toISOString());
       if (tableFilter) params.set("tableId", tableFilter);
-      if (isStaffView && waiterFilter) params.set("waiterId", waiterFilter);
+      if (waiterFilter) params.set("waiterId", waiterFilter);
       if (statusFilter === "open") params.set("open", "1");
       else if (statusFilter) params.set("status", statusFilter);
     }
 
     const mainReq = fetch(`/api/admin/comandas?${params.toString()}`).then((r) => r.json());
-    const pendingReq = isStaffView && tab !== "pendientes"
+    const pendingReq = tab !== "pendientes"
       ? fetch("/api/admin/comandas?pending=1&limit=1").then((r) => r.json()).catch(() => null)
       : Promise.resolve(null);
 
@@ -122,7 +124,7 @@ export default function AdminComandasPage() {
     setSelected((prev) => (prev ? rows.find((c) => c._id === prev._id) ?? prev : prev));
     setNow(new Date());
     setLoading(false);
-  }, [tab, page, pageSize, periodMode, anchor, tableFilter, waiterFilter, statusFilter, isStaffView]);
+  }, [tab, page, pageSize, periodMode, anchor, tableFilter, waiterFilter, statusFilter]);
 
   useEffect(() => { load(); }, [load]);
   usePolling(load, 10000, true);
@@ -193,8 +195,7 @@ export default function AdminComandasPage() {
       </div>
 
       {/* Tabs */}
-      {isStaffView && (
-        <div className="flex gap-2">
+      <div className="flex gap-2">
           <button
             onClick={() => handleTab("historial")}
             className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all cursor-pointer border ${
@@ -216,8 +217,7 @@ export default function AdminComandasPage() {
               </span>
             )}
           </button>
-        </div>
-      )}
+      </div>
 
       {/* Filtros */}
       {tab === "historial" && (
@@ -230,14 +230,12 @@ export default function AdminComandasPage() {
                 <option key={t._id} value={t._id}>{t.areaName ? `${t.areaName} · ` : ""}Mesa {t.label}</option>
               ))}
             </select>
-            {isStaffView && (
-              <select value={waiterFilter} onChange={(e) => handleWaiterFilter(e.target.value)} className={selectClass}>
-                <option value="">Todos</option>
-                {filterWaiters.map((w) => (
-                  <option key={w.waiterId} value={w.waiterId}>{w.waiterName}</option>
-                ))}
-              </select>
-            )}
+            <select value={waiterFilter} onChange={(e) => handleWaiterFilter(e.target.value)} className={selectClass}>
+              <option value="">Todos</option>
+              {filterWaiters.map((w) => (
+                <option key={w.waiterId} value={w.waiterId}>{w.waiterName}</option>
+              ))}
+            </select>
             <select value={statusFilter} onChange={(e) => handleStatusFilter(e.target.value as StatusFilter)} className={selectClass}>
               <option value="">Todos</option>
               <option value="open">Abiertas</option>
@@ -320,11 +318,13 @@ export default function AdminComandasPage() {
                               title={hasPaidItems(c) ? "Quitar lo pendiente" : "Anular"} aria-label={hasPaidItems(c) ? "Quitar lo pendiente" : "Anular"}>
                               <Ban className="w-4 h-4" />
                             </Button>
-                            <Button asChild size="sm" variant="outline">
-                              <Link href={`/${tenantSlug}/admin/pos?tableId=${c.tableId}`}>
-                                <MonitorCheck className="w-3.5 h-3.5" /> Cobrar en POS
-                              </Link>
-                            </Button>
+                            {isStaffView && (
+                              <Button asChild size="sm" variant="outline">
+                                <Link href={`/${tenantSlug}/admin/pos?tableId=${c.tableId}`}>
+                                  <MonitorCheck className="w-3.5 h-3.5" /> Cobrar en POS
+                                </Link>
+                              </Button>
+                            )}
                           </>
                         ) : (
                           <>
@@ -371,7 +371,7 @@ export default function AdminComandasPage() {
                   onServe={tab === "historial" && c.status === "enviada" ? () => handleServe(c._id) : undefined}
                   onCancel={isOpenStatus(c) ? () => setCancelTarget(c) : undefined}
                 />
-                {tab === "pendientes" && (
+                {tab === "pendientes" && isStaffView && (
                   <Button asChild size="sm" variant="secondary" className="w-full">
                     <Link href={`/${tenantSlug}/admin/pos?tableId=${c.tableId}`}>
                       <MonitorCheck className="w-3.5 h-3.5" /> Cobrar en POS

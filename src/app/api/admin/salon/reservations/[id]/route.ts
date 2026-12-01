@@ -11,7 +11,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   if (!session) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   const deniedPlan = await requirePlan(session, "salon");
   if (deniedPlan) return deniedPlan;
-  const denied = requireFeature(session, "salon:editar");
+  const denied = requireFeature(session, "reservas");
   if (denied) return denied;
 
   const { id } = await params;
@@ -44,7 +44,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   if (!session) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   const deniedPlan = await requirePlan(session, "salon");
   if (deniedPlan) return deniedPlan;
-  const denied = requireFeature(session, "salon:editar");
+  const denied = requireFeature(session, "reservas");
   if (denied) return denied;
 
   const { id } = await params;

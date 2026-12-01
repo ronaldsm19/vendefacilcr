@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
   if (!session) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   const deniedPlan = await requirePlan(session, "salon");
   if (deniedPlan) return deniedPlan;
-  const denied = requireFeature(session, "salon:editar");
+  const denied = requireFeature(session, "reservas");
   if (denied) return denied;
 
   await connectToDatabase();
