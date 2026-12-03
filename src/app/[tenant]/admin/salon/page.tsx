@@ -542,7 +542,7 @@ export default function SalonPage() {
     setActiveAreaId(prev => prev ?? d.areas?.[0]?._id ?? null);
   }, []);
 
-  usePolling(refreshLive, 4000, !loading && effectiveMode === "operation" && !statusSaving && !reserveSaving);
+  usePolling(refreshLive, 8000, !loading && effectiveMode === "operation" && !statusSaving && !reserveSaving);
 
   function resetView() {
     setZoom(1);

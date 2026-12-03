@@ -709,7 +709,7 @@ function PosPageInner() {
   }
 
   // Refresco en vivo del panel de Mesas (vista lista): mantiene al día los candados de otras cajas.
-  usePolling(() => loadOpenTables(undefined, true), 5000, isPremium && showTablesPanel && !activeTable);
+  usePolling(() => loadOpenTables(undefined, true), 10000, isPremium && showTablesPanel && !activeTable);
 
   // ── Load data ────────────────────────────────────────────────────
   useEffect(() => {

@@ -17,13 +17,15 @@ export const dynamic = "force-dynamic";
 /**
  * Espera larga: si no hay nada que imprimir, la respuesta se sostiene hasta HOLD_MS revisando la
  * cola cada CHECK_MS, en vez de contestar "vacío" al instante. El agente vuelve a preguntar 2,5 s
- * después de cada respuesta, así que sin esto eran ~35 mil llamadas al día por PC y casi toda la
- * CPU de Vercel. Esperar no gasta CPU (Fluid solo cobra la CPU activa) y una comanda nueva sale
- * en lo que tarda el siguiente chequeo. Todas las versiones del agente cortan la llamada a los
- * 10 s, por eso el tope queda en 6 s con margen para la red.
+ * después de cada respuesta, así que sin esto eran ~35 mil llamadas al día por PC. Esperar (sleep)
+ * no gasta CPU, pero CADA chequeo a la base SÍ gasta "Active CPU" de Fluid. Con CHECK_MS de 1 s
+ * una llamada vacía hacía 7 consultas y el Active CPU por llamada se triplicó (reventó el límite de
+ * 4 h del plan gratis el 1-dic-2026). A 3 s son ~3 consultas por llamada: baja el Active CPU ~55 %
+ * y una comanda nueva sale, como mucho, 3 s después (imperceptible en cocina). Todas las versiones
+ * del agente cortan la llamada a los 10 s, por eso HOLD_MS queda en 6 s con margen para la red.
  */
 const HOLD_MS = 6000;
-const CHECK_MS = 1000;
+const CHECK_MS = 3000;
 
 function sleep(ms: number, signal: AbortSignal) {
   return new Promise<void>((resolve) => {

@@ -212,7 +212,7 @@ export default function TomarComandaPage() {
     setOpenComandas(d.comandas ?? []);
   }, [tableId]);
 
-  usePolling(refreshOpen, 4000, isPremium && !loading && tab === "open");
+  usePolling(refreshOpen, 8000, isPremium && !loading && tab === "open");
 
   // ── Modo edición ──────────────────────────────────────────────────
   useEffect(() => {
