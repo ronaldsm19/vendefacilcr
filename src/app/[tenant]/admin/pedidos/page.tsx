@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import OrderForm from "@/components/admin/OrderForm";
 import Pagination from "@/components/admin/Pagination";
+import { TableScroll, STICKY_THEAD } from "@/components/admin/TableToolbar";
+import { matchesSearch } from "@/lib/tableSearch";
 import PeriodFilter, { getRange, PeriodMode } from "@/components/admin/PeriodFilter";
 import { IOrder } from "@/models/Order";
 import { Plus, CheckCircle, Trash2, Phone, Pencil, Search, MonitorCheck, Loader2, Minus, X, Printer, FileText, Check, AlertCircle, Mail } from "lucide-react";
@@ -453,15 +455,7 @@ export default function AdminOrdersPage() {
       filter === "paid"    ? i.paid :
                              !i.paid
     )
-    .filter((i) => {
-      if (!search.trim()) return true;
-      const q = search.toLowerCase();
-      return (
-        i.customerName.toLowerCase().includes(q) ||
-        (i.phone ?? "").includes(q) ||
-        (i.cashierName ?? "").toLowerCase().includes(q)
-      );
-    });
+    .filter((i) => matchesSearch(search, i.customerName, i.phone, i.cashierName));
 
   const totalPages   = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage     = Math.min(page, totalPages);
@@ -582,9 +576,9 @@ export default function AdminOrdersPage() {
         <div className="text-brand-dark/40 text-sm">Cargando...</div>
       ) : (
         <div className="bg-white rounded-2xl card-shadow overflow-hidden">
-          <div className="overflow-x-auto">
+          <TableScroll>
             <table className="w-full text-sm min-w-[600px]">
-              <thead>
+              <thead className={STICKY_THEAD}>
                 <tr className="border-b border-brand-muted text-brand-dark/50 text-xs uppercase tracking-wider">
                   <th className="text-left px-4 py-3">Cliente / Origen</th>
                   <th className="text-left px-4 py-3 hidden md:table-cell">Fecha y hora</th>
@@ -747,7 +741,7 @@ export default function AdminOrdersPage() {
                 )}
               </tbody>
             </table>
-          </div>
+          </TableScroll>
           <Pagination
             page={safePage}
             totalPages={totalPages}

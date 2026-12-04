@@ -8,6 +8,7 @@ import { useAdminSession } from "@/components/admin/SessionContext";
 import CustomerFormDialog from "@/components/admin/CustomerFormDialog";
 import CustomerInvoicesDialog from "@/components/admin/CustomerInvoicesDialog";
 import Pagination from "@/components/admin/Pagination";
+import { TableScroll, STICKY_THEAD } from "@/components/admin/TableToolbar";
 import { ID_TYPE_LABELS, formatIdNumber, type CustomerView } from "@/lib/customerId";
 
 function lastInvoiceLabel(c: CustomerView): string {
@@ -161,8 +162,9 @@ export default function ClientesPage() {
         <>
           {/* Desktop */}
           <div className={`hidden md:block bg-white rounded-2xl card-shadow overflow-hidden ${loading ? "opacity-60" : ""}`}>
+            <TableScroll>
             <table className="w-full text-sm">
-              <thead>
+              <thead className={STICKY_THEAD}>
                 <tr className="text-xs text-brand-dark/40 uppercase border-b border-brand-muted">
                   <th className="text-left px-5 py-3">Cliente</th>
                   <th className="text-left px-5 py-3">Identificación</th>
@@ -212,6 +214,7 @@ export default function ClientesPage() {
                 ))}
               </tbody>
             </table>
+            </TableScroll>
           </div>
 
           {/* Mobile */}

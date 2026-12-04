@@ -26,6 +26,8 @@ import { IRawMaterial } from "@/models/RawMaterial";
 import { IRecipe, IRecipeIngredient } from "@/models/Recipe";
 import { IProduction } from "@/models/Production";
 import MaterialCombobox from "@/components/admin/MaterialCombobox";
+import { TableToolbar, TableScroll, STICKY_THEAD } from "@/components/admin/TableToolbar";
+import { matchesSearch } from "@/lib/tableSearch";
 
 type RecipeRow    = IRecipe & { _id: string };
 type ProductOption = { _id: string; name: string };
@@ -79,6 +81,8 @@ export default function AdminRecetasPage() {
   const [productionNotes, setProductionNotes] = useState("");
   const [validating, setValidating]       = useState(false);
   const [validation, setValidation]       = useState<ValidateResult | null>(null);
+  const [search, setSearch]               = useState("");
+  const [historySearch, setHistorySearch] = useState("");
 
   async function load() {
     const [rr, rm, rp, rprod] = await Promise.all([
@@ -192,6 +196,9 @@ export default function AdminRecetasPage() {
     setValidating(false);
   }
 
+  const filteredRecipes = recipes.filter((r) => matchesSearch(search, r.name, r.description));
+  const filteredProductions = productions.filter((p) => matchesSearch(historySearch, p.recipeName, p.notes));
+
   return (
     <div className="p-4 md:p-8 space-y-6">
       {/* Header */}
@@ -240,8 +247,21 @@ export default function AdminRecetasPage() {
           <p className="text-brand-dark/40 text-sm">No hay recetas. Creá la primera.</p>
         </div>
       ) : (
+        <div className="space-y-3">
+        <TableToolbar
+          search={search}
+          onSearch={setSearch}
+          placeholder="Buscá una receta"
+          shown={filteredRecipes.length}
+          total={recipes.length}
+        />
+        {filteredRecipes.length === 0 && (
+          <div className="bg-white rounded-2xl card-shadow p-8 text-center text-brand-dark/40 text-sm">
+            Nada coincide con la búsqueda.
+          </div>
+        )}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {recipes.map((recipe) => {
+          {filteredRecipes.map((recipe) => {
             const costPerUnit = computeCost(recipe, materials);
             const profit = costPerUnit !== null && recipe.sellingPrice > 0
               ? recipe.sellingPrice - costPerUnit
@@ -339,6 +359,7 @@ export default function AdminRecetasPage() {
               </div>
             );
           })}
+        </div>
         </div>
       )}
 
@@ -598,10 +619,17 @@ export default function AdminRecetasPage() {
             <History className="w-4 h-4 text-brand-dark/50" />
             <h2 className="font-brand text-lg font-bold text-brand-dark">Historial de producción</h2>
           </div>
+          <TableToolbar
+            search={historySearch}
+            onSearch={setHistorySearch}
+            placeholder="Buscá por receta o nota"
+            shown={filteredProductions.length}
+            total={productions.length}
+          />
           <div className="bg-white rounded-2xl card-shadow overflow-hidden">
-            <div className="overflow-x-auto">
+            <TableScroll>
               <table className="w-full text-sm min-w-[520px]">
-                <thead>
+                <thead className={STICKY_THEAD}>
                   <tr className="border-b border-brand-muted text-brand-dark/50 text-xs uppercase tracking-wider">
                     <th className="text-left px-4 py-3">Fecha</th>
                     <th className="text-left px-4 py-3">Receta</th>
@@ -611,7 +639,7 @@ export default function AdminRecetasPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {productions.map((p) => (
+                  {filteredProductions.map((p) => (
                     <tr key={p._id} className="border-b border-brand-muted/50 hover:bg-brand-muted/20 transition-colors">
                       <td className="px-4 py-3 text-brand-dark/60 text-xs whitespace-nowrap">
                         {new Date(p.createdAt).toLocaleDateString("es-CR", {
@@ -634,9 +662,16 @@ export default function AdminRecetasPage() {
                       </td>
                     </tr>
                   ))}
+                  {filteredProductions.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="px-4 py-8 text-center text-brand-dark/40">
+                        Nada coincide con la búsqueda.
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
-            </div>
+            </TableScroll>
           </div>
         </div>
       )}

@@ -6,6 +6,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import ExpenseForm from "@/components/admin/ExpenseForm";
 import { IExpense } from "@/models/Expense";
 import { Plus, Trash2, ExternalLink, ChevronDown } from "lucide-react";
+import { TableToolbar, type TableFilter } from "@/components/admin/TableToolbar";
+import { matchesSearch, distinctValues } from "@/lib/tableSearch";
 
 type ExpenseRow = IExpense & { _id: string };
 
@@ -32,6 +34,8 @@ export default function AdminExpensesPage() {
   const [saving, setSaving] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [filterCategory, setFilterCategory] = useState("");
 
   async function load() {
     const r = await fetch("/api/admin/expenses");
@@ -65,6 +69,24 @@ export default function AdminExpensesPage() {
 
   const totalGastos = expenses.reduce((s, e) => s + e.total, 0);
 
+  const filtered = expenses.filter((e) =>
+    (!filterCategory || e.category === filterCategory) &&
+    matchesSearch(search, e.title, catLabel[e.category] ?? e.category, e.notes, ...e.items.map((i) => i.description))
+  );
+  // Las categorías conocidas primero, en su orden; las que vengan de datos viejos, al final.
+  const usedCategories = distinctValues(expenses.map((e) => e.category));
+  const filters: TableFilter[] = [{
+    label: "Categoría",
+    allLabel: "Todas las categorías",
+    value: filterCategory,
+    onChange: setFilterCategory,
+    options: [
+      ...Object.keys(catLabel).filter((c) => usedCategories.includes(c)),
+      ...usedCategories.filter((c) => !(c in catLabel)),
+    ].map((c) => ({ value: c, label: catLabel[c] ?? c })),
+  }];
+  const filtersActive = search.trim() !== "" || filterCategory !== "";
+
   return (
     <div className="p-4 md:p-8 space-y-6">
       <div className="flex items-start justify-between gap-3">
@@ -83,7 +105,17 @@ export default function AdminExpensesPage() {
         <div className="text-brand-dark/40 text-sm">Cargando...</div>
       ) : (
         <div className="space-y-3">
-          {expenses.map((e) => (
+          {expenses.length > 0 && (
+            <TableToolbar
+              search={search}
+              onSearch={setSearch}
+              placeholder="Buscá por título, detalle o nota"
+              filters={filters}
+              shown={filtered.length}
+              total={expenses.length}
+            />
+          )}
+          {filtered.map((e) => (
             <div key={e._id} className="bg-white rounded-2xl card-shadow overflow-hidden">
               {/* Header row */}
               <div
@@ -160,9 +192,9 @@ export default function AdminExpensesPage() {
             </div>
           ))}
 
-          {expenses.length === 0 && (
+          {filtered.length === 0 && (
             <div className="bg-white rounded-2xl card-shadow p-8 text-center text-brand-dark/40">
-              No hay facturas registradas aún.
+              {filtersActive && expenses.length > 0 ? "Nada coincide con la búsqueda." : "No hay facturas registradas aún."}
             </div>
           )}
         </div>

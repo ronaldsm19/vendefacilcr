@@ -9,7 +9,7 @@ import {
 import ProductForm from "@/components/admin/ProductForm";
 import Pagination from "@/components/admin/Pagination";
 import { IProduct } from "@/models/Product";
-import { Plus, Pencil, Trash2, Search, Upload, UtensilsCrossed, Loader2, Barcode, AlertCircle } from "lucide-react";
+import { Plus, Pencil, Trash2, Upload, UtensilsCrossed, Loader2, Barcode, AlertCircle } from "lucide-react";
 import ImportProductsModal from "@/components/admin/ImportProductsModal";
 import BarcodeAssignDialog from "@/components/admin/BarcodeAssignDialog";
 import LabelEditor from "@/components/admin/LabelEditor";
@@ -20,8 +20,14 @@ import { useAdminSession } from "@/components/admin/SessionContext";
 import { can, productLimit } from "@/lib/permissions";
 import { STATIONS, STATION_LABELS, effectiveStation, type ProductStation } from "@/lib/station";
 import { orderCategories, type CategoryOrderEntry } from "@/lib/categories";
+import { TableToolbar, TableScroll, STICKY_THEAD, type TableFilter } from "@/components/admin/TableToolbar";
+import { matchesSearch } from "@/lib/tableSearch";
+import { PURCHASE_MODES, PURCHASE_MODE_LABELS } from "@/lib/purchaseMode";
 
 type ProductRow = IProduct & { _id: string; stationAssigned?: boolean };
+
+/** Valor de los filtros de proveedor y forma de compra para los productos que no lo tienen. */
+const NONE = "__none__";
 
 const catLabel: Record<string, string> = {
   gelatina: "Gelatina",
@@ -48,6 +54,12 @@ export default function AdminProductsPage() {
   const [categoryOrder, setCategoryOrder] = useState<CategoryOrderEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [filterCategory, setFilterCategory] = useState("");
+  const [filterAvailable, setFilterAvailable] = useState("");
+  const [filterSupplier, setFilterSupplier] = useState("");
+  const [filterMode, setFilterMode] = useState("");
+  // Proveedores para el filtro; vacío si el plan no tiene finanzas (la consulta da 403).
+  const [suppliers, setSuppliers] = useState<{ _id: string; name: string }[]>([]);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(15);
   const [showForm, setShowForm] = useState(false);
@@ -80,6 +92,15 @@ export default function AdminProductsPage() {
   }
 
   useEffect(() => { load(); }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/admin/suppliers")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (!cancelled && Array.isArray(d?.suppliers)) setSuppliers(d.suppliers); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
 
   async function handleSave(data: Partial<IProduct>) {
     setSaving(true);
@@ -127,6 +148,53 @@ export default function AdminProductsPage() {
   const atLimit = limit !== null && products.length >= limit;
   const categories = orderCategories(categoryOrder, products.map((p) => p.category));
   const unassignedCount = products.filter((p) => p.stationAssigned === false).length;
+
+  // Cualquier cambio de búsqueda o filtro vuelve a la primera página.
+  function withPageReset<T>(set: (v: T) => void) {
+    return (v: T) => { set(v); setPage(1); };
+  }
+  const filters: TableFilter[] = [
+    {
+      label: "Categoría",
+      allLabel: "Todas las categorías",
+      value: filterCategory,
+      onChange: withPageReset(setFilterCategory),
+      options: categories.map((c) => ({ value: c, label: catLabel[c] ?? c })),
+    },
+    {
+      label: "Disponibilidad",
+      allLabel: "Disponibles y no",
+      value: filterAvailable,
+      onChange: withPageReset(setFilterAvailable),
+      options: [
+        { value: "si", label: "Disponible" },
+        { value: "no", label: "No disponible" },
+      ],
+    },
+    ...(suppliers.length > 0
+      ? [{
+          label: "Proveedor",
+          allLabel: "Todos los proveedores",
+          value: filterSupplier,
+          onChange: withPageReset(setFilterSupplier),
+          options: [
+            ...suppliers.map((s) => ({ value: s._id, label: s.name })),
+            { value: NONE, label: "Sin proveedor" },
+          ],
+        }]
+      : []),
+    {
+      label: "Forma de compra",
+      allLabel: "Toda forma de compra",
+      value: filterMode,
+      onChange: withPageReset(setFilterMode),
+      options: [
+        ...PURCHASE_MODES.map((m) => ({ value: m, label: PURCHASE_MODE_LABELS[m] })),
+        { value: NONE, label: "Sin definir" },
+      ],
+    },
+  ];
+  const filtersActive = search.trim() !== "" || filters.some((f) => f.value !== "");
 
   async function applyStationByCategory() {
     if (!stationCategory) return;
@@ -177,16 +245,6 @@ export default function AdminProductsPage() {
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-brand-dark/30" />
-            <input
-              type="text"
-              placeholder="Buscar producto..."
-              value={search}
-              onChange={e => { setSearch(e.target.value); setPage(1); }}
-              className="pl-8 pr-3 py-1.5 border border-brand-muted rounded-full text-sm focus:outline-none focus:border-brand-pink w-48"
-            />
-          </div>
           {canEdit && isPremium && (
             <Button variant="secondary" size="sm" onClick={() => { setShowStationDialog(true); setStationResult(""); }} className="shrink-0">
               <UtensilsCrossed className="w-4 h-4" /> Estación por categoría
@@ -231,21 +289,31 @@ export default function AdminProductsPage() {
         <div className="text-brand-dark/40 text-sm">Cargando...</div>
       ) : (
         (() => {
-          const filtered = products.filter(p =>
-            !search.trim() ||
-            p.name.toLowerCase().includes(search.toLowerCase()) ||
-            p.category.toLowerCase().includes(search.toLowerCase()) ||
-            (p.barcode ?? "").toLowerCase().includes(search.trim().toLowerCase())
-          );
+          const filtered = products.filter(p => {
+            if (filterCategory && p.category !== filterCategory) return false;
+            if (filterAvailable && (filterAvailable === "si") !== !!p.available) return false;
+            if (filterSupplier && (p.supplierId || NONE) !== filterSupplier) return false;
+            if (filterMode && (p.purchaseMode || NONE) !== filterMode) return false;
+            return matchesSearch(search, p.name, p.category, catLabel[p.category], p.barcode, p.description);
+          });
           const totalPagesP = Math.max(1, Math.ceil(filtered.length / pageSize));
           const safePg      = Math.min(page, totalPagesP);
           const pageItems   = filtered.slice((safePg - 1) * pageSize, safePg * pageSize);
 
           return (
+        <div className="space-y-3">
+        <TableToolbar
+          search={search}
+          onSearch={withPageReset(setSearch)}
+          placeholder="Buscá por nombre, categoría o código"
+          filters={filters}
+          shown={filtered.length}
+          total={products.length}
+        />
         <div className="bg-white rounded-2xl card-shadow overflow-hidden">
-          <div className="overflow-x-auto">
+          <TableScroll>
           <table className="w-full text-sm min-w-[480px]">
-            <thead>
+            <thead className={STICKY_THEAD}>
               <tr className="border-b border-brand-muted text-brand-dark/50 text-xs uppercase tracking-wider">
                 <th className="text-left px-4 py-3">Producto</th>
                 <th className="text-left px-4 py-3 hidden md:table-cell">Categoría</th>
@@ -360,13 +428,13 @@ export default function AdminProductsPage() {
               {pageItems.length === 0 && (
                 <tr>
                   <td colSpan={5 + (isPremium ? 1 : 0) + (canEdit || canAdjust ? 1 : 0)} className="px-4 py-8 text-center text-brand-dark/40">
-                    {search ? "Sin resultados para esa búsqueda." : "No hay productos. Crea el primero."}
+                    {filtersActive ? "Nada coincide con la búsqueda." : "No hay productos. Crea el primero."}
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
-          </div>
+          </TableScroll>
           <Pagination
             page={safePg}
             totalPages={totalPagesP}
@@ -375,6 +443,7 @@ export default function AdminProductsPage() {
             onPageSize={s => { setPageSize(s); setPage(1); }}
             totalItems={filtered.length}
           />
+        </div>
         </div>
           );
         })()

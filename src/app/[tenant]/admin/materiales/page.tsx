@@ -21,6 +21,8 @@ import {
   Plus,
 } from "lucide-react";
 import { IRawMaterial, RawMaterialType } from "@/models/RawMaterial";
+import { TableToolbar, TableScroll, STICKY_THEAD, type TableFilter } from "@/components/admin/TableToolbar";
+import { matchesSearch } from "@/lib/tableSearch";
 
 type MaterialRow = IRawMaterial & { _id: string };
 
@@ -50,7 +52,9 @@ const emptyForm = {
 export default function AdminMaterialesPage() {
   const [materials, setMaterials]         = useState<MaterialRow[]>([]);
   const [loading, setLoading]             = useState(true);
-  const [filterType, setFilterType]       = useState<"all" | RawMaterialType>("all");
+  const [search, setSearch]               = useState("");
+  const [filterType, setFilterType]       = useState<"" | RawMaterialType>("");
+  const [filterStock, setFilterStock]     = useState("");
   const [editingId, setEditingId]         = useState<string | null>(null);
   const [editValue, setEditValue]         = useState("");
   const [saving, setSaving]               = useState(false);
@@ -155,9 +159,36 @@ export default function AdminMaterialesPage() {
     setConfirmDelete(null);
   }
 
-  const filtered = filterType === "all"
-    ? materials
-    : materials.filter(m => m.type === filterType);
+  const filtered = materials.filter(m => {
+    const stock    = m.stock ?? 0;
+    const minStock = m.minStock ?? 0;
+    if (filterType && m.type !== filterType) return false;
+    if (filterStock === "bajo" && !(minStock > 0 && stock <= minStock)) return false;
+    if (filterStock === "sin" && stock !== 0) return false;
+    if (filterStock === "con" && stock <= 0) return false;
+    return matchesSearch(search, m.name, m.notes, m.unit);
+  });
+
+  const filters: TableFilter[] = [
+    {
+      label: "Tipo",
+      allLabel: "Todos los tipos",
+      value: filterType,
+      onChange: (v) => setFilterType(v as "" | RawMaterialType),
+      options: (["ingrediente", "empaque", "topping"] as const).map(t => ({ value: t, label: typeLabel[t] })),
+    },
+    {
+      label: "Existencias",
+      allLabel: "Todas las existencias",
+      value: filterStock,
+      onChange: setFilterStock,
+      options: [
+        { value: "bajo", label: "Bajo mínimo" },
+        { value: "sin",  label: "Sin existencias" },
+        { value: "con",  label: "Con existencias" },
+      ],
+    },
+  ];
 
   const lowStockCount = materials.filter(
     m => (m.stock ?? 0) > 0 && (m.minStock ?? 0) > 0 && (m.stock ?? 0) <= (m.minStock ?? 0)
@@ -207,31 +238,24 @@ export default function AdminMaterialesPage() {
         />
       </div>
 
-      {/* Filter bar */}
-      <div className="flex gap-2 flex-wrap">
-        {(["all", "ingrediente", "empaque", "topping"] as const).map((t) => (
-          <button
-            key={t}
-            onClick={() => setFilterType(t)}
-            className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
-              filterType === t
-                ? "gradient-bg text-white"
-                : "bg-white border border-brand-muted text-brand-dark/60 hover:border-brand-pink"
-            }`}
-          >
-            {t === "all" ? "Todos" : typeLabel[t]}
-          </button>
-        ))}
-      </div>
+      {/* Búsqueda y filtros */}
+      <TableToolbar
+        search={search}
+        onSearch={setSearch}
+        placeholder="Buscá por nombre, unidad o nota"
+        filters={filters}
+        shown={filtered.length}
+        total={materials.length}
+      />
 
       {/* Table */}
       {loading ? (
         <div className="text-brand-dark/40 text-sm">Cargando...</div>
       ) : (
         <div className="bg-white rounded-2xl card-shadow overflow-hidden">
-          <div className="overflow-x-auto">
+          <TableScroll>
             <table className="w-full text-sm min-w-[600px]">
-              <thead>
+              <thead className={STICKY_THEAD}>
                 <tr className="border-b border-brand-muted text-brand-dark/50 text-xs uppercase tracking-wider">
                   <th className="text-left px-4 py-3">Nombre</th>
                   <th className="text-left px-4 py-3 hidden sm:table-cell">Tipo</th>
@@ -367,13 +391,13 @@ export default function AdminMaterialesPage() {
                     <td colSpan={8} className="px-4 py-8 text-center text-brand-dark/40">
                       {materials.length === 0
                         ? "No hay materiales. Agregá el primero."
-                        : "No hay materiales con ese filtro."}
+                        : "Nada coincide con la búsqueda."}
                     </td>
                   </tr>
                 )}
               </tbody>
             </table>
-          </div>
+          </TableScroll>
         </div>
       )}
 
