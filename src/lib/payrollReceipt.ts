@@ -29,14 +29,19 @@ function line(doc: jsPDF, y: number) {
 }
 
 function fmtDate(iso: string) {
-  return new Date(iso).toLocaleDateString("es-CR", { day: "2-digit", month: "long", year: "numeric" });
+  return new Date(iso).toLocaleDateString("es-CR", { timeZone: "America/Costa_Rica", day: "2-digit", month: "long", year: "numeric" });
 }
 function fmtShortDate(iso: string) {
-  return new Date(iso).toLocaleDateString("es-CR", { day: "2-digit", month: "2-digit", year: "numeric" });
+  return new Date(iso).toLocaleDateString("es-CR", { timeZone: "America/Costa_Rica", day: "2-digit", month: "2-digit", year: "numeric" });
 }
 function fmtTime(iso: string) {
-  return new Date(iso).toLocaleTimeString("es-CR", { hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleTimeString("es-CR", { timeZone: "America/Costa_Rica", hour: "2-digit", minute: "2-digit" });
 }
+/** El período se guarda como [desde, hasta): el último día incluido es el anterior a `hasta`. */
+export function lastInstant(iso: string): string {
+  return new Date(new Date(iso).getTime() - 1).toISOString();
+}
+
 function hours(minutes: number) {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
@@ -92,7 +97,7 @@ export async function buildPayrollReceipt(
   doc.setFont("helvetica", "bold");
   doc.setFontSize(12);
   doc.text(payment.staffName, M, y + 6);
-  doc.text(`${fmtShortDate(payment.periodFrom)} — ${fmtShortDate(payment.periodTo)}`, W / 2, y + 6);
+  doc.text(`${fmtShortDate(payment.periodFrom)} — ${fmtShortDate(lastInstant(payment.periodTo))}`, W / 2, y + 6);
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);

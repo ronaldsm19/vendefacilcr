@@ -19,7 +19,7 @@ const MAX_LOGO_BYTES = 2_000_000;
  * jsPDF solo entiende PNG y JPEG, así que lo demás se convierte con sharp si está disponible; si
  * algo falla, el PDF sale con las iniciales del negocio.
  */
-async function loadLogo(url: string): Promise<ReportPdfBusiness["logo"]> {
+export async function loadLogo(url: string): Promise<ReportPdfBusiness["logo"]> {
   const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
   if (!url || !base) return undefined;
   try {
@@ -54,6 +54,13 @@ function filterNotes(report: ProductReport): string[] {
   }
   notes.push(`Compra: ${f.mode === "todos" ? "todas las formas" : PURCHASE_MODE_LABELS[f.mode].toLowerCase()}`);
   return notes;
+}
+
+/** Datos del negocio para el pie de cualquier PDF de Ennea, con el logo ya descargado. */
+export async function loadPdfBusiness(tenantId: string): Promise<ReportPdfBusiness & { email: string }> {
+  const business = await loadReportBusiness(tenantId);
+  if (!business) throw new ServiceError(404, "Negocio no encontrado");
+  return { name: business.name, phone: business.phone, address: business.address, email: business.email, logo: await loadLogo(business.logoUrl) };
 }
 
 export interface RenderedReport {

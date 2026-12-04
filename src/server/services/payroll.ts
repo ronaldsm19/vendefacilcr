@@ -3,7 +3,8 @@ import { connectToDatabase } from "@/lib/mongodb";
 import { StaffUser, type StaffRole } from "@/models/StaffUser";
 import { WorkShift } from "@/models/WorkShift";
 import { PayrollPayment } from "@/models/PayrollPayment";
-import { computeServiceReport } from "@/server/services/serviceReport";
+import { loadPayrollReport } from "@/server/services/payrollReport";
+import { fixedAmountForRange, isFixedMode } from "@/lib/payrollReport";
 import { ServiceError } from "@/server/errors";
 import { signPrivateUrl } from "@/lib/supabase";
 import {
@@ -310,6 +311,75 @@ function sanitizeExtraLines(raw: CreatePaymentInput["extraLines"]): PayLine[] {
 }
 
 /**
+ * Lo que ya se le pagó a la persona por un concepto en pagos vigentes cuyo período se cruza con el
+ * rango. Sirve para no pagar dos veces el 10 % ni el sueldo fijo cuando en el mismo período se
+ * hace más de un pago (por ejemplo, uno a media quincena y otro al final).
+ */
+async function alreadyPaid(tenantId: string, staffUserId: string, range: PeriodRange, kind: "servicio" | "horas", fixedOnly = false): Promise<number> {
+  const filter: Record<string, unknown> = {
+    tenantId, staffUserId, voidedAt: null,
+    periodFrom: { $lt: range.to }, periodTo: { $gt: range.from },
+  };
+  if (fixedOnly) filter["basis.mode"] = { $in: ["quincena", "mes"] };
+  const prior = await PayrollPayment.find(filter).select("lines").lean<{ lines: PayLine[] }[]>();
+  return prior.reduce((sum, p) => sum + (p.lines ?? []).filter((l) => l.kind === kind).reduce((a, l) => a + l.amount, 0), 0);
+}
+
+/**
+ * Líneas que pone el sistema en un pago: las horas (o el sueldo fijo del período) y el 10 %. Las
+ * usan el registro del pago y la vista previa, así lo que se ve antes de pagar es lo que se guarda.
+ *
+ *  - Por hora o por día: con los turnos elegidos.
+ *  - Fijo: prorrateado al período del pago, menos lo que ya se pagó de ese sueldo en el período.
+ *  - 10 %: su parte del servicio del período (mismo reparto que el reporte), menos lo que ya se le
+ *    pagó de servicio en ese período.
+ */
+export async function computePayLines(
+  tenantId: string,
+  staffUserId: string,
+  pay: StaffPay,
+  minutes: number,
+  days: number,
+  range: PeriodRange,
+): Promise<PayLine[]> {
+  const lines: PayLine[] = [];
+  let hoursAmount: number;
+  if (isFixedMode(pay.mode)) {
+    const owed = fixedAmountForRange(pay, range.from, range.to);
+    hoursAmount = Math.max(0, owed - await alreadyPaid(tenantId, staffUserId, range, "horas", true));
+  } else {
+    hoursAmount = amountForPay(pay, minutes, days);
+  }
+  lines.push({ kind: "horas", label: isFixedMode(pay.mode) ? "Sueldo del período" : "Horas trabajadas", amount: hoursAmount });
+
+  if (pay.includesService) {
+    const report = await loadPayrollReport(tenantId, range, [staffUserId]);
+    const owed = report.employees[0]?.serviceAmount ?? 0;
+    const pending = Math.max(0, owed - await alreadyPaid(tenantId, staffUserId, range, "servicio"));
+    if (pending > 0) lines.push({ kind: "servicio", label: "10% de servicio del período", amount: pending });
+  }
+  return lines;
+}
+
+/** Vista previa de un pago: las líneas del sistema con los turnos elegidos, sin guardar nada. */
+export async function previewPayment(
+  tenantId: string,
+  input: { staffUserId: string; shiftIds: string[]; periodFrom: Date; periodTo: Date },
+): Promise<{ lines: PayLine[] }> {
+  if (!mongoose.isValidObjectId(input.staffUserId)) throw new ServiceError(404, "Empleado no encontrado");
+  await connectToDatabase();
+  const staff = await StaffUser.findOne({ _id: input.staffUserId, tenantId }).select("pay").lean<{ pay?: unknown } | null>();
+  if (!staff) throw new ServiceError(404, "Empleado no encontrado");
+  const ids = (input.shiftIds ?? []).filter((id) => mongoose.isValidObjectId(id));
+  const shifts = ids.length === 0 ? [] : await WorkShift.find({
+    _id: { $in: ids }, tenantId, staffUserId: input.staffUserId, status: "cerrada", payrollPaymentId: null,
+  }).select("startedAt minutes").lean<{ startedAt: Date; minutes: number }[]>();
+  const minutes = shifts.reduce((s, x) => s + x.minutes, 0);
+  const days = new Set(shifts.map((x) => crDayKey(x.startedAt))).size;
+  return { lines: await computePayLines(tenantId, input.staffUserId, readStaffPay(staff.pay), minutes, days, { from: input.periodFrom, to: input.periodTo }) };
+}
+
+/**
  * Registra un pago y marca sus turnos como pagados.
  *
  * El orden importa: primero se estampan los turnos con un id reservado y SOLO si todos los
@@ -356,19 +426,8 @@ export async function createPayment(
 
   const minutes = shifts.reduce((s, x) => s + x.minutes, 0);
   const days = new Set(shifts.map((x) => crDayKey(x.startedAt))).size;
-
-  const lines: PayLine[] = [];
-  const hoursAmount = amountForPay(pay, minutes, days);
-  lines.push({ kind: "horas", label: "Horas trabajadas", amount: hoursAmount });
-
-  if (pay.includesService) {
-    const report = await computeServiceReport(tenantId, { from: input.periodFrom, to: input.periodTo });
-    const mine = report.workers.find((w) => w.staffUserId === String(staff._id));
-    if (mine && mine.amount > 0) {
-      lines.push({ kind: "servicio", label: "10% de servicio del período", amount: mine.amount });
-    }
-  }
-
+  const range = { from: input.periodFrom, to: input.periodTo };
+  const lines = await computePayLines(tenantId, String(staff._id), pay, minutes, days, range);
   lines.push(...sanitizeExtraLines(input.extraLines));
 
   const total = totalOfLines(lines);

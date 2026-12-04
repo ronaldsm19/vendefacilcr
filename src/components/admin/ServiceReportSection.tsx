@@ -14,6 +14,7 @@ interface Worker {
   minutes: number;
   share: number;
   amount: number;
+  receivesService?: boolean;
 }
 
 interface ServiceReportData {
@@ -82,7 +83,7 @@ export default function ServiceReportSection() {
                     <div className="min-w-0">
                       <p className="font-medium text-brand-dark truncate">{w.name}</p>
                       <p className="text-xs text-brand-dark/40">
-                        {ROLE_LABELS[w.role]} · {formatHoursMinutes(w.minutes)} · {Math.round(w.share * 100)}%
+                        {ROLE_LABELS[w.role]} · {formatHoursMinutes(w.minutes)} · {w.receivesService === false ? "no recibe el 10 %" : `${Math.round(w.share * 100)}%`}
                       </p>
                     </div>
                     <p className="text-lg font-bold text-brand-pink shrink-0">₡{w.amount.toLocaleString("es-CR")}</p>

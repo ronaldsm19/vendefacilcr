@@ -1,16 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Wallet, Clock3, HandCoins, AlertTriangle, Pencil, Loader2 } from "lucide-react";
+import { Wallet, Clock3, HandCoins, AlertTriangle, Pencil, Loader2, FileText, Download } from "lucide-react";
 import { useAdminSession } from "@/components/admin/SessionContext";
 import StatsCard from "@/components/admin/StatsCard";
-import PeriodPicker from "@/components/admin/jornada/PeriodPicker";
+import PayrollRangePicker, { payrollRange, type PayrollPeriodState } from "@/components/admin/planilla/PayrollRangePicker";
+import PayslipDialog, { fetchPayrollPdf, saveFile } from "@/components/admin/planilla/PayslipDialog";
+import { TableToolbar } from "@/components/admin/TableToolbar";
+import { matchesSearch } from "@/lib/tableSearch";
+import type { PayrollReport, PayrollReportEmployee } from "@/lib/payrollReport";
 import PayRateDialog from "@/components/admin/planilla/PayRateDialog";
 import PayDialog from "@/components/admin/planilla/PayDialog";
 import StaffPayrollDetail from "@/components/admin/planilla/StaffPayrollDetail";
 import { Button } from "@/components/ui/button";
 import { ROLE_LABELS } from "@/lib/permissions";
-import { nowInCR, resolvePeriod, formatHoursMinutes, type PeriodType } from "@/lib/workPeriod";
+import { nowInCR, crDayKey, formatHoursMinutes } from "@/lib/workPeriod";
 import { payRateLabel, type PayrollOverview, type PayrollRow } from "@/lib/payroll";
 
 /**
@@ -27,9 +31,15 @@ function money(n: number) {
 
 export default function PlanillaPage() {
   const { isPremium } = useAdminSession();
-  const [periodType, setPeriodType] = useState<PeriodType>("quincena");
-  const [periodRef, setPeriodRef] = useState<Date>(() => nowInCR());
+  const [today] = useState(() => crDayKey(new Date()));
+  const [period, setPeriod] = useState<PayrollPeriodState>(() => ({
+    mode: "quincena", refCR: nowInCR(), fromDay: `${crDayKey(new Date()).slice(0, 8)}01`, toDay: crDayKey(new Date()),
+  }));
   const [data, setData] = useState<PayrollOverview | null>(null);
+  const [report, setReport] = useState<PayrollReport | null>(null);
+  const [search, setSearch] = useState("");
+  const [slipTarget, setSlipTarget] = useState<PayrollReportEmployee | null>(null);
+  const [pdfBusy, setPdfBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -42,19 +52,21 @@ export default function PlanillaPage() {
       setLoading(false);
       return;
     }
-    const { from, to } = resolvePeriod(periodType, periodRef);
+    const { from, to } = payrollRange(period);
+    const qs = `from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`;
     try {
-      const res = await fetch(
-        `/api/admin/payroll?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`
-      );
+      const [res, rep] = await Promise.all([fetch(`/api/admin/payroll?${qs}`), fetch(`/api/admin/payroll/report?${qs}`)]);
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? "No se pudo cargar la planilla");
+      const repBody = await rep.json();
+      if (!rep.ok) throw new Error(repBody.error ?? "No se pudo cargar la planilla del período");
       setData(body);
+      setReport(repBody);
       setError("");
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo cargar la planilla");
     }
-  }, [isPremium, periodType, periodRef]);
+  }, [isPremium, period]);
 
   useEffect(() => {
     setLoading(true);
@@ -71,8 +83,23 @@ export default function PlanillaPage() {
     );
   }
 
-  const rows = data?.rows ?? [];
+  const range = payrollRange(period);
+  const byStaff = new Map((report?.employees ?? []).map((e) => [e.staffUserId, e]));
+  const allRows = data?.rows ?? [];
+  const rows = allRows.filter((r) => matchesSearch(search, r.name));
   const totals = data?.totals;
+
+  async function downloadAll() {
+    setPdfBusy(true);
+    setError("");
+    try {
+      saveFile(await fetchPayrollPdf(range));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo generar el PDF");
+    } finally {
+      setPdfBusy(false);
+    }
+  }
 
   return (
     <div className="p-4 md:p-8 space-y-6">
@@ -85,24 +112,30 @@ export default function PlanillaPage() {
             Lo que se le debe a cada persona según las horas que marcó, y el registro de cada pago.
           </p>
         </div>
-        <PeriodPicker
-          type={periodType}
-          refCR={periodRef}
-          onTypeChange={setPeriodType}
-          onRefChange={setPeriodRef}
-        />
+        <PayrollRangePicker value={period} onChange={setPeriod} today={today} />
       </div>
 
       {error && (
         <div className="bg-red-50 border border-red-200 text-red-600 rounded-xl px-4 py-3 text-sm">{error}</div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatsCard label="A pagar del período" value={money(report?.totals.total ?? 0)} icon={FileText} color="pink"
+          sub={`Horas ${money(report?.totals.hoursAmount ?? 0)} + 10 % ${money(report?.totals.serviceAmount ?? 0)}`} />
         <StatsCard label="Pendiente de pago" value={money(totals?.due ?? 0)} icon={HandCoins} color="pink"
-          sub="De todo el tiempo, no solo del período" />
+          sub="Horas sin pagar de todo el tiempo" />
         <StatsCard label="Horas sin pagar" value={formatHoursMinutes(totals?.unpaidMinutes ?? 0)} icon={Clock3} color="orange" />
         <StatsCard label="Pagado en el período" value={money(totals?.paidInPeriod ?? 0)} icon={Wallet} color="green" />
       </div>
+
+      {allRows.length > 0 && (
+        <TableToolbar search={search} onSearch={setSearch} placeholder="Buscar persona…" shown={rows.length} total={allRows.length}>
+          <Button size="sm" onClick={downloadAll} disabled={pdfBusy || !report}>
+            {pdfBusy ? <Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> : <Download className="w-4 h-4 mr-1.5" />}
+            PDF de la planilla
+          </Button>
+        </TableToolbar>
+      )}
 
       {loading ? (
         <div className="flex items-center justify-center py-16 text-brand-dark/40">
@@ -110,7 +143,7 @@ export default function PlanillaPage() {
         </div>
       ) : rows.length === 0 ? (
         <div className="bg-white rounded-2xl card-shadow p-8 text-center text-brand-dark/40">
-          Todavía no hay personal activo. Agregalo desde Usuarios.
+          {allRows.length === 0 ? "Todavía no hay personal activo. Agregalo desde Usuarios." : "Nadie coincide con la búsqueda."}
         </div>
       ) : (
         <>
@@ -121,6 +154,7 @@ export default function PlanillaPage() {
                 <tr className="text-xs text-brand-dark/40 uppercase border-b border-brand-muted">
                   <th className="text-left px-5 py-3">Persona</th>
                   <th className="text-right px-5 py-3">Horas del período</th>
+                  <th className="text-right px-5 py-3">A pagar del período</th>
                   <th className="text-right px-5 py-3">Horas sin pagar</th>
                   <th className="text-left px-5 py-3">Tarifa</th>
                   <th className="text-right px-5 py-3">Se le debe</th>
@@ -142,6 +176,12 @@ export default function PlanillaPage() {
                     </td>
                     <td className="px-5 py-3 text-right tabular-nums text-brand-dark/70">
                       {formatHoursMinutes(r.periodMinutes)}
+                    </td>
+                    <td className="px-5 py-3 text-right tabular-nums">
+                      <p className="font-semibold text-brand-dark">{money(byStaff.get(r.staffUserId)?.total ?? 0)}</p>
+                      {(byStaff.get(r.staffUserId)?.serviceAmount ?? 0) > 0 && (
+                        <p className="text-xs text-brand-dark/50">incluye 10 %: {money(byStaff.get(r.staffUserId)!.serviceAmount)}</p>
+                      )}
                     </td>
                     <td className="px-5 py-3 text-right tabular-nums font-semibold text-brand-dark">
                       {formatHoursMinutes(r.unpaidMinutes)}
@@ -168,6 +208,7 @@ export default function PlanillaPage() {
                         >
                           <Pencil className="w-4 h-4" />
                         </button>
+                        <Button size="sm" variant="secondary" disabled={!byStaff.get(r.staffUserId)} onClick={() => setSlipTarget(byStaff.get(r.staffUserId) ?? null)}>Boleta</Button>
                         <Button size="sm" variant="secondary" onClick={() => setDetailTarget(r)}>Detalle</Button>
                         <Button size="sm" disabled={r.unpaidMinutes === 0 || r.pay.rate <= 0} onClick={() => setPayTarget(r)}>
                           Pagar
@@ -200,6 +241,10 @@ export default function PlanillaPage() {
 
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div>
+                    <p className="text-brand-dark/40">Del período</p>
+                    <p className="font-semibold text-brand-dark">{money(byStaff.get(r.staffUserId)?.total ?? 0)} · {formatHoursMinutes(r.periodMinutes)}</p>
+                  </div>
+                  <div>
                     <p className="text-brand-dark/40">Sin pagar</p>
                     <p className="font-semibold text-brand-dark">{formatHoursMinutes(r.unpaidMinutes)}</p>
                   </div>
@@ -214,6 +259,9 @@ export default function PlanillaPage() {
                 <div className="flex items-center gap-2">
                   <Button variant="secondary" size="sm" className="flex-1" onClick={() => setRateTarget(r)}>
                     <Pencil className="w-3.5 h-3.5 mr-1" /> Tarifa
+                  </Button>
+                  <Button variant="secondary" size="sm" className="flex-1" disabled={!byStaff.get(r.staffUserId)} onClick={() => setSlipTarget(byStaff.get(r.staffUserId) ?? null)}>
+                    Boleta
                   </Button>
                   <Button variant="secondary" size="sm" className="flex-1" onClick={() => setDetailTarget(r)}>
                     Detalle
@@ -245,10 +293,14 @@ export default function PlanillaPage() {
       {payTarget && (
         <PayDialog
           row={payTarget}
-          period={resolvePeriod(periodType, periodRef)}
+          period={range}
           onClose={() => setPayTarget(null)}
           onSaved={() => { setPayTarget(null); load(); }}
         />
+      )}
+
+      {slipTarget && (
+        <PayslipDialog employee={slipTarget} range={range} serviceTotal={report?.serviceTotal ?? 0} onClose={() => setSlipTarget(null)} />
       )}
 
       {detailTarget && (

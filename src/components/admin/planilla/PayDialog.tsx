@@ -5,7 +5,7 @@ import Image from "next/image";
 import { Loader2, Plus, Trash2, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { formatHoursMinutes, type PeriodRange } from "@/lib/workPeriod";
+import { crDayKey, formatHoursMinutes, type PeriodRange } from "@/lib/workPeriod";
 import {
   METHODS_WITH_PROOF,
   PAY_METHODS,
@@ -67,7 +67,11 @@ export default function PayDialog({
   const [proofImage, setProofImage] = useState("");
   const [proofUrl, setProofUrl] = useState("");
   const [uploading, setUploading] = useState(false);
-  const [paidAt, setPaidAt] = useState(() => new Date().toISOString().slice(0, 10));
+  // Día de Costa Rica, no el de UTC: después de las 6 p. m. el UTC ya es mañana.
+  const [today] = useState(() => crDayKey(new Date()));
+  const [paidAt, setPaidAt] = useState(today);
+  /** Horas (o sueldo) y 10 % que va a poner el servidor, para ver el total real antes de pagar. */
+  const [preview, setPreview] = useState<{ hours: number; service: number } | null>(null);
   const [notes, setNotes] = useState("");
 
   const [saving, setSaving] = useState(false);
@@ -83,10 +87,15 @@ export default function PayDialog({
     const data = await res.json();
     const list: UnpaidShift[] = data.unpaidShifts ?? [];
     setShifts(list);
-    // Todos marcados por defecto: lo normal es pagar todo lo que se debe.
-    setChosen(new Set(list.map((s) => s._id)));
+    // Marcados por defecto los del período del pago: el 10 % se calcula con ese período. Si no hay
+    // ninguno en el período (horas viejas), se marcan todos, como antes.
+    const inPeriod = list.filter((s) => {
+      const t = new Date(s.startedAt).getTime();
+      return t >= period.from.getTime() && t < period.to.getTime();
+    });
+    setChosen(new Set((inPeriod.length > 0 ? inPeriod : list).map((s) => s._id)));
     setLoading(false);
-  }, [row.staffUserId]);
+  }, [row.staffUserId, period.from, period.to]);
 
   useEffect(() => {
     load();
@@ -103,14 +112,41 @@ export default function PayDialog({
   const selected = shifts.filter((s) => chosen.has(s._id));
   const minutes = selected.reduce((s, x) => s + x.minutes, 0);
   const days = new Set(selected.map((s) => s.day)).size;
-  const hoursAmount = amountForPay(row.pay, minutes, days);
+  const localHours = amountForPay(row.pay, minutes, days);
+  const chosenKey = Array.from(chosen).sort().join(",");
+
+  useEffect(() => {
+    if (loading) return;
+    let alive = true;
+    fetch("/api/admin/payroll/payments/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        staffUserId: row.staffUserId,
+        shiftIds: chosenKey ? chosenKey.split(",") : [],
+        periodFrom: period.from.toISOString(),
+        periodTo: period.to.toISOString(),
+      }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { lines?: { kind: string; amount: number }[] } | null) => {
+        if (!alive || !d?.lines) return;
+        const sum = (k: string) => d.lines!.filter((l) => l.kind === k).reduce((a, l) => a + l.amount, 0);
+        setPreview({ hours: sum("horas"), service: sum("servicio") });
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [loading, chosenKey, row.staffUserId, period.from, period.to]);
+
+  const hoursAmount = preview?.hours ?? localHours;
+  const serviceAmount = preview?.service ?? 0;
 
   const extrasTotal = extras.reduce((s, l) => {
     const magnitude = Math.round(Math.abs(Number(l.amount) || 0));
     return s + (isNegativeKind(l.kind) ? -magnitude : magnitude);
   }, 0);
-  // El 10% no se puede anticipar acá: lo calcula el servidor con las ventas del período.
-  const estimated = hoursAmount + extrasTotal;
+  // Horas y 10 % los calcula el servidor (vista previa); acá solo se suman los extras.
+  const estimated = hoursAmount + serviceAmount + extrasTotal;
 
   const addExtra = () =>
     setExtras((prev) => [
@@ -165,7 +201,7 @@ export default function PayDialog({
           // Si es hoy se manda el instante real; para una fecha pasada, el mediodía de Costa
           // Rica, que es la hora que no se corre de día al convertirse a UTC.
           paidAt:
-            paidAt === new Date().toISOString().slice(0, 10)
+            paidAt === today
               ? new Date().toISOString()
               : new Date(`${paidAt}T12:00:00-06:00`).toISOString(),
           notes,
@@ -249,9 +285,10 @@ export default function PayDialog({
                 </div>
 
                 {row.pay.includesService && (
-                  <p className="text-xs text-brand-dark/50">
-                    Se le suma el 10% de servicio del período; el monto lo calcula el sistema al guardar.
-                  </p>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-brand-dark/70">10% de servicio del período</span>
+                    <span className="font-semibold text-brand-dark">{preview ? money(serviceAmount) : "…"}</span>
+                  </div>
                 )}
 
                 {extras.map((l, i) => (
@@ -396,7 +433,7 @@ export default function PayDialog({
                   <input
                     type="date"
                     value={paidAt}
-                    max={new Date().toISOString().slice(0, 10)}
+                    max={today}
                     onChange={(e) => setPaidAt(e.target.value)}
                     className="w-full border border-brand-muted rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-brand-pink"
                   />

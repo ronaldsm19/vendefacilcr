@@ -16,7 +16,7 @@ import {
   type PayrollRow,
   type StaffPayrollDetailData,
 } from "@/lib/payroll";
-import { buildPayrollReceipt, receiptFilename } from "@/lib/payrollReceipt";
+import { buildPayrollReceipt, lastInstant, receiptFilename } from "@/lib/payrollReceipt";
 
 /**
  * Detalle de una persona: lo que se le debe, cada pago que se le hizo y su comprobante.
@@ -124,7 +124,7 @@ export default function StaffPayrollDetail({
 
       const text =
         `Hola ${full.staffName}, te paso el detalle de tu pago.\n\n` +
-        `Período: ${fmtDate(full.periodFrom)} al ${fmtDate(full.periodTo)}\n` +
+        `Período: ${fmtDate(full.periodFrom)} al ${fmtDate(lastInstant(full.periodTo))}\n` +
         `Horas: ${formatHoursMinutes(full.basis.minutes)}\n` +
         full.lines.map((l) => `${l.label}: ${money(l.amount)}`).join("\n") +
         `\n\nTotal: ${money(full.total)}\n` +
