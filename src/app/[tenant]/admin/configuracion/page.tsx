@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import ServiceByCategory from "@/components/admin/caja/ServiceByCategory";
 import TicketPreview from "@/components/admin/TicketPreview";
 import PrintQueueSection from "@/components/admin/PrintQueueSection";
+import DevicesSection from "@/components/admin/DevicesSection";
 import SectionsManager from "@/components/admin/SectionsManager";
 import { readSections, type BusinessSection } from "@/lib/sections";
 import {
@@ -2320,6 +2321,7 @@ export default function ConfiguracionPage() {
             </div>
           </section>
         </form>
+        <div className="mt-6"><DevicesSection /></div>
         <div className="mt-6"><PrintQueueSection /></div>
       </div>}
 

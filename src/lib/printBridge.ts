@@ -237,6 +237,85 @@ export async function readScale(): Promise<AgentScaleReading> {
   return res.json() as Promise<AgentScaleReading>;
 }
 
+// ── Panel de dispositivos (GET /dispositivos, POST /bascula/detectar, desde la 1.5.0) ──
+
+/** Un dispositivo del local tal como lo normaliza el agente (recibos, etiquetas, báscula, nube). */
+export interface AgentDevice {
+  clave: string;                       // "recibos" | "etiquetas" | "bascula" | "nube" | ...
+  nombre: string;                      // nombre legible ("Impresora de recibos")
+  tipo: "impresora" | "bascula" | "nube" | string;
+  configurado: boolean;                // tiene nombre/puerto asignado
+  conectado: boolean;                  // existe/está presente (cola creada, puerto abierto)
+  accesible: boolean;                  // se puede usar AHORA (este es el "✓ listo")
+  estado: string;                      // texto corto en español para pintar
+  nombreConfigurado?: string | null;   // impresoras
+  puerto?: string | null;              // báscula: puerto en uso
+  puertoConfigurado?: string | null;   // báscula: puerto asignado
+  autoDetectar?: boolean;              // báscula
+  pesoKg?: number;                     // báscula: última lectura
+  jobsProcesados?: number;             // nube: comandas procesadas
+  accion?: string;                     // pista de acción ("detectar" para la báscula)
+}
+
+export interface AgentDevices {
+  ok: true;
+  dispositivos: AgentDevice[];
+  impresorasDisponibles?: string[];
+  puertosDisponibles?: { puerto: string; descripcion?: string; usbSerial?: boolean }[];
+}
+
+/** Resultado de GET /dispositivos: los datos, o por qué no respondió el agente. */
+export type AgentDevicesResult =
+  | { devices: AgentDevices }
+  | { failure: "timeout" | "network" | "bad_response" };
+
+/**
+ * Estado en vivo de los dispositivos del local. Timeout amplio (12 s): como /health, el agente
+ * enumera impresoras/puertos del sistema y en equipos lentos tarda varios segundos.
+ */
+export async function getDevices(): Promise<AgentDevicesResult> {
+  try {
+    const res = await agentFetch(`/dispositivos`, {
+      headers: authHeaders(),
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!res.ok) return { failure: "bad_response" };
+    const data = await res.json();
+    return data.ok ? { devices: data as AgentDevices } : { failure: "bad_response" };
+  } catch (e) {
+    return { failure: e instanceof DOMException && e.name === "TimeoutError" ? "timeout" : "network" };
+  }
+}
+
+/** Respuesta de POST /bascula/detectar (el `mensaje` ya viene en español, listo para mostrar). */
+export interface AgentDetectScaleResult {
+  ok: boolean;
+  encontrada?: boolean;
+  puerto?: string;
+  puertoAnterior?: string;
+  pesoKg?: number;
+  mensaje?: string;
+  codigo?: string;   // presente solo si ok === false
+}
+
+/**
+ * Fuerza la auto-detección de la báscula: libera el puerto, escanea y se cambia al que responda.
+ * Tarda unos segundos (escanea puertos), por eso el timeout es largo.
+ */
+export async function detectScale(): Promise<AgentDetectScaleResult> {
+  try {
+    const res = await agentFetch(`/bascula/detectar`, {
+      method: "POST",
+      headers: authHeaders(),
+      signal: AbortSignal.timeout(30000),
+    });
+    return (await res.json()) as AgentDetectScaleResult;
+  } catch (e) {
+    const timeout = e instanceof DOMException && e.name === "TimeoutError";
+    return { ok: false, mensaje: timeout ? "La detección tardó demasiado. Probá de nuevo." : "No se pudo contactar al agente." };
+  }
+}
+
 /** Copias que acepta el agente en un solo POST /etiqueta. */
 export const AGENT_MAX_LABEL_COPIES = 100;
 
