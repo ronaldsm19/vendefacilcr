@@ -511,11 +511,11 @@ export default function AdminProductsPage() {
 
       {/* Import dialog */}
       <Dialog open={showImport} onOpenChange={(v) => { if (!v) setShowImport(false); }}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>Importar productos</DialogTitle>
           </DialogHeader>
-          <div className="px-6 pb-6">
+          <div className="px-6 pb-6 pt-2">
             <ImportProductsModal
               onSuccess={() => { setShowImport(false); load(); }}
               onCancel={() => setShowImport(false)}
