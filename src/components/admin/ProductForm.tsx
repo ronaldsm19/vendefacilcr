@@ -2,6 +2,7 @@
 
 import { useState, useRef } from "react";
 import SupplyFields from "@/components/admin/proveedores/SupplyFields";
+import MaterialLinkFields from "@/components/admin/proveedores/MaterialLinkFields";
 import type { PurchaseMode } from "@/lib/purchaseMode";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
@@ -53,6 +54,8 @@ export default function ProductForm({ initial, onSave, onCancel, saving, showSta
     barcode:      initial?.barcode      ?? "",
     supplierId:   initial?.supplierId   ?? "",
     purchaseMode: (initial?.purchaseMode ?? "") as PurchaseMode | "",
+    rawMaterialId: initial?.rawMaterialId ?? "",
+    materialFactor: String(initial?.materialFactor ?? 1),
   });
   const openPrice = form.soldBy === "libre";
   const priceLabel = form.soldBy === "kg" ? "Precio por kilo (₡) *" : openPrice ? "Precio sugerido (₡)" : "Precio de venta (₡) *";
@@ -186,6 +189,8 @@ export default function ProductForm({ initial, onSave, onCancel, saving, showSta
       price: Number(form.price),
       cost:  form.cost !== "" ? Number(form.cost) : 0,
       stock: Number(form.stock),
+      rawMaterialId: form.rawMaterialId,
+      materialFactor: Number(form.materialFactor) > 0 ? Number(form.materialFactor) : 1,
       extras: parsedExtras,
       images: extraImages,
       delivery: form.delivery,
@@ -321,6 +326,14 @@ export default function ProductForm({ initial, onSave, onCancel, saving, showSta
         <SupplyFields
           supplierId={form.supplierId}
           purchaseMode={form.purchaseMode}
+          onChange={(next) => setForm({ ...form, ...next })}
+        />
+      )}
+      {full && (
+        <MaterialLinkFields
+          rawMaterialId={form.rawMaterialId}
+          materialFactor={form.materialFactor}
+          byWeight={form.soldBy === "kg"}
           onChange={(next) => setForm({ ...form, ...next })}
         />
       )}

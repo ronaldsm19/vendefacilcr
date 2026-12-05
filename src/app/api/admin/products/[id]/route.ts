@@ -84,7 +84,7 @@ export async function PUT(
     }
   }
   // Proveedor y forma de compra: igual que el código, sin permiso completo ya se descartaron arriba.
-  if (body.supplierId !== undefined || body.purchaseMode !== undefined) {
+  if (body.supplierId !== undefined || body.purchaseMode !== undefined || body.rawMaterialId !== undefined || body.materialFactor !== undefined) {
     try {
       Object.assign(body, await resolveProductSupply(session.tenantId, body));
     } catch (err) {

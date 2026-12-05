@@ -265,6 +265,8 @@ export interface ConsignmentStock {
   deliveredToDate: number;
   /** Vendido desde la primera entrega hasta el último día del reporte. */
   soldSinceFirst: number;
+  /** Usado como materia prima (al recibirlo o pasado después) desde la primera entrega. */
+  usedSinceFirst?: number;
 }
 
 // ── Resultado ────────────────────────────────────────────────────────────────
@@ -483,7 +485,7 @@ export function buildProductReport(input: {
       byWeight,
       delivered: stock ? round3(stock.deliveredInRange) : null,
       sold: row ? (byWeight ? row.kg : row.units) : 0,
-      remaining: stock ? Math.max(0, round3(stock.deliveredToDate - stock.soldSinceFirst)) : null,
+      remaining: stock ? Math.max(0, round3(stock.deliveredToDate - stock.soldSinceFirst - (stock.usedSinceFirst ?? 0))) : null,
       unitCost: p.cost > 0 ? p.cost : 0,
       soldCost: row ? row.cost : 0,
       revenue: row ? row.revenue : 0,

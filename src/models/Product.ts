@@ -33,6 +33,10 @@ export interface IProduct {
   supplierId?: string;
   /** Cómo se le compra: "" sin definir, directa, consignacion o propia (src/lib/purchaseMode.ts). */
   purchaseMode?: PurchaseMode | "";
+  /** Material (RawMaterial._id) en el que se convierte cuando se usa como materia prima; "" si no. */
+  rawMaterialId?: string;
+  /** Cuánto material es 1 unidad (o 1 kg) del producto: 1 kg de café = 1 kg, o 1000 si va en gramos. */
+  materialFactor?: number;
   deliveryNote: string;    // nota de horarios/costo de envío
   offers: { qty: number; price: number }[];  // ofertas por volumen
   menuSection: "panaderia" | "bebidas" | "";
@@ -142,6 +146,15 @@ const ProductSchema = new Schema(
       type: String,
       enum: ["", ...PURCHASE_MODES],
       default: "",
+    },
+    rawMaterialId: {
+      type: String,
+      default: "",
+    },
+    materialFactor: {
+      type: Number,
+      default: 1,
+      min: [0.000001, "La equivalencia con el material tiene que ser mayor que cero"],
     },
     offers: {
       type: [{ qty: { type: Number, required: true }, price: { type: Number, required: true } }],

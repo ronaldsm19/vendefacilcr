@@ -4,6 +4,7 @@ import { Order } from "@/models/Order";
 import { Product } from "@/models/Product";
 import { Supplier } from "@/models/Supplier";
 import { SupplierDelivery } from "@/models/SupplierDelivery";
+import { StockTransfer } from "@/models/StockTransfer";
 import { Tenant } from "@/models/Tenant";
 import {
   buildProductReport, rangeBoundsCR,
@@ -67,14 +68,16 @@ async function consignmentStock(
   products: ReportProduct[],
 ): Promise<Record<string, ConsignmentStock>> {
   const deliveries = await SupplierDelivery.find({ tenantId, date: { $lt: endExclusive } })
-    .select("productId quantity date").lean() as Array<{ productId: string; quantity: number; date: Date }>;
+    .select("productId quantity materialQuantity date").lean() as Array<{ productId: string; quantity: number; materialQuantity?: number; date: Date }>;
   if (deliveries.length === 0) return {};
 
   const first = new Map<string, Date>();
   const out: Record<string, ConsignmentStock> = {};
   for (const d of deliveries) {
-    const s = out[d.productId] ?? (out[d.productId] = { deliveredInRange: 0, deliveredToDate: 0, soldSinceFirst: 0 });
+    const s = out[d.productId] ?? (out[d.productId] = { deliveredInRange: 0, deliveredToDate: 0, soldSinceFirst: 0, usedSinceFirst: 0 });
     s.deliveredToDate += d.quantity;
+    // Lo que entró directo a materia prima no queda para la venta: cuenta como usado.
+    s.usedSinceFirst = (s.usedSinceFirst ?? 0) + (d.materialQuantity ?? 0);
     if (d.date >= start) s.deliveredInRange += d.quantity;
     const f = first.get(d.productId);
     if (!f || d.date < f) first.set(d.productId, d.date);
@@ -88,6 +91,15 @@ async function consignmentStock(
     const s = out[line.productId];
     if (!since || !s || line.date < since) continue;
     s.soldSinceFirst += byWeight.has(line.productId) ? (line.weightKg ?? 0) * line.quantity : line.quantity;
+  }
+  // Lo que se pasó de la venta a materia prima también cuenta como usado.
+  const transfers = await StockTransfer.find({ tenantId, productId: { $in: ids }, date: { $lt: endExclusive } })
+    .select("productId quantity date").lean() as Array<{ productId: string; quantity: number; date: Date }>;
+  for (const t of transfers) {
+    const since = first.get(t.productId);
+    const s = out[t.productId];
+    if (!since || !s || t.date < since) continue;
+    s.usedSinceFirst = (s.usedSinceFirst ?? 0) + t.quantity;
   }
   return out;
 }

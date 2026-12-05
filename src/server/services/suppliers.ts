@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { Supplier, MAX_SUPPLIER_NAME, MAX_SUPPLIER_NOTES } from "@/models/Supplier";
+import { RawMaterial } from "@/models/RawMaterial";
 import { isPurchaseMode, type PurchaseMode } from "@/lib/purchaseMode";
 import { ServiceError } from "@/server/errors";
 
@@ -32,15 +33,23 @@ export function parseSupplierInput(raw: unknown): SupplierInput {
   return { name, phone, email, notes };
 }
 
+export interface ProductSupply {
+  supplierId?: string;
+  purchaseMode?: PurchaseMode | "";
+  rawMaterialId?: string;
+  materialFactor?: number;
+}
+
 /**
  * Proveedor y forma de compra que se guardan en un producto. Solo toca los campos que vienen en el
- * cuerpo. El proveedor tiene que ser del mismo negocio; "" lo quita.
+ * cuerpo. El proveedor y el material tienen que ser del mismo negocio; "" los quita. El
+ * material es en el que se convierte el producto cuando se usa como materia prima.
  */
 export async function resolveProductSupply(
   tenantId: string,
   body: Record<string, unknown>,
-): Promise<{ supplierId?: string; purchaseMode?: PurchaseMode | "" }> {
-  const out: { supplierId?: string; purchaseMode?: PurchaseMode | "" } = {};
+): Promise<ProductSupply> {
+  const out: ProductSupply = {};
   if (body.supplierId !== undefined) {
     const id = typeof body.supplierId === "string" ? body.supplierId.trim() : "";
     if (id) {
@@ -54,6 +63,21 @@ export async function resolveProductSupply(
       throw new ServiceError(400, "La forma de compra no es válida.");
     }
     out.purchaseMode = body.purchaseMode as PurchaseMode | "";
+  }
+  if (body.rawMaterialId !== undefined) {
+    const id = typeof body.rawMaterialId === "string" ? body.rawMaterialId.trim() : "";
+    if (id) {
+      const own = mongoose.isValidObjectId(id) && await RawMaterial.exists({ _id: id, tenantId });
+      if (!own) throw new ServiceError(400, "Ese material ya no existe. Elegí otro o dejalo sin material.");
+    }
+    out.rawMaterialId = id;
+  }
+  if (body.materialFactor !== undefined) {
+    const f = Number(body.materialFactor);
+    if (!Number.isFinite(f) || f <= 0 || f > 1_000_000) {
+      throw new ServiceError(400, "La equivalencia con el material tiene que ser un número mayor que cero.");
+    }
+    out.materialFactor = f;
   }
   return out;
 }

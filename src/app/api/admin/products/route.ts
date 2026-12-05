@@ -90,6 +90,8 @@ export async function POST(request: NextRequest) {
     noService: noService === true,
     supplierId: supply.supplierId ?? "",
     purchaseMode: supply.purchaseMode ?? "",
+    rawMaterialId: supply.rawMaterialId ?? "",
+    materialFactor: supply.materialFactor ?? 1,
     deliveryNote: deliveryNote ?? "",
     stock: typeof stock === "number" ? stock : 0,
     barcode,
