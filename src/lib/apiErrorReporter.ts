@@ -80,6 +80,9 @@ async function flush() {
   if (flushing || !navigator.onLine) return;
   const queue = load();
   if (!queue.length) return;
+  // En el ingreso no hay sesión: el envío respondería 401 y los reportes se perderían. Se esperan
+  // a que la persona entre.
+  if (window.location.pathname.endsWith("/admin/login")) { schedule(RETRY_DELAY_MS / 12); return; }
   flushing = true;
   // Se sacan de la cola antes de mandarlos: lo que llegue mientras tanto no se cuenta dos veces.
   const batch = queue.splice(0, BATCH);

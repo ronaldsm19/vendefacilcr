@@ -88,6 +88,10 @@ function MobileMenuButton({ onOpen }: { onOpen: () => void }) {
   );
 }
 
+function onLoginPage(): boolean {
+  return typeof window !== "undefined" && window.location.pathname.endsWith("/admin/login");
+}
+
 export default function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router   = useRouter();
@@ -136,6 +140,9 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     // "Quién soy" respondió bien: la sesión sigue viva y el 401 fue de otra cosa. Antes igual salía
     // "Tu sesión venció".
     if (res.status !== 401) return;
+    // En el ingreso no hay sesión a propósito: un 401 ahí (o uno que llega tarde, ya en el ingreso)
+    // no es "venció". Antes quedaba el aviso guardado y aparecía apenas uno volvía a entrar.
+    if (onLoginPage()) return;
     const denial = await denialFrom(res);
     if (denial && "suspension" in denial) setSuspended(denial.suspension);
     else if (denial?.otherTenant) router.replace(`/${slugOf(window.location.pathname)}/admin/login`);
@@ -145,6 +152,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   // Cualquier 401 del panel significa que ya no hay sesión, venga de la pantalla que venga. Puede ser
   // que venció o que suspendieron el negocio: "quién soy" dice cuál, para mostrar el aviso correcto.
   useEffect(() => watchUnauthorized(() => {
+    if (onLoginPage()) return;
     void fetch("/api/admin/auth/me")
       .then(handleDenied)
       .catch(() => setSessionExpired(true));
@@ -157,6 +165,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   const pingSession = useCallback(async () => {
     const res = await fetch("/api/admin/auth/me");
     if (res.status === 401) await handleDenied(res);
+    else if (res.ok) setSessionExpired(false);
   }, [handleDenied]);
   usePolling(pingSession, SESSION_PING_MS, authChecked && !isLoginPage && !suspended);
 
@@ -181,6 +190,8 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         // Sin sesión, o con la de otro negocio: al ingreso de este.
         router.replace(`/${slugOf(pathname)}/admin/login`);
       } else {
+        // "Quién soy" respondió bien: la sesión está viva, cualquier aviso de vencida que quedara es viejo.
+        setSessionExpired(false);
         const data = await res.json();
         // Por las dudas, aunque el servidor ya lo revisa: nunca pintar un negocio en la dirección de otro.
         if (String(data.tenantSlug ?? "").toLowerCase() !== slugOf(pathname).toLowerCase()) {
