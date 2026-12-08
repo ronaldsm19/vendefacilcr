@@ -9,6 +9,8 @@ import { Problem, Service, Numbers, Goal, Compare, Start } from "@/components/la
 import AppMesero from "@/components/landing/AppMesero";
 import Pricing from "@/components/landing/Pricing";
 import { Faq, FinalCta, LandingFooter, WhatsAppFab } from "@/components/landing/Closing";
+import MetaPixel from "@/components/landing/MetaPixel";
+import { metaPixelEnabled } from "@/lib/metaPixel";
 import "./landing.css";
 
 const TITLE = "Ennea | Que tu restaurante llegue a la meta del mes";
@@ -58,6 +60,7 @@ export default async function HomePage() {
       <LandingFooter />
       <WhatsAppFab />
       <LandingMotion />
+      {metaPixelEnabled() && <MetaPixel />}
     </div>
   );
 }
