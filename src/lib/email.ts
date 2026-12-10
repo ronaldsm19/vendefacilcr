@@ -335,12 +335,19 @@ export function proofSubmittedEmailHtml({
   period,
   rows,
   reviewUrl,
+  approveUrl,
+  rejectUrl,
+  linkDays,
 }: {
   tenantName: string;
   period: string;
   /** Filas del detalle (texto plano: se escapan acá). */
   rows: { label: string; value: string }[];
   reviewUrl: string;
+  /** Enlaces firmados para aprobar o rechazar sin entrar al panel (piden confirmar). */
+  approveUrl?: string;
+  rejectUrl?: string;
+  linkDays?: number;
 }): string {
   const detail = rows.map((r) => `
       <tr>
@@ -350,9 +357,20 @@ export function proofSubmittedEmailHtml({
   const body = `
     <p style="margin:0 0 16px;"><strong>${escapeHtml(tenantName)}</strong> subió el comprobante de su mensualidad de <strong>${escapeHtml(period)}</strong>.</p>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">${detail}</table>
+    ${approveUrl && rejectUrl ? `
+    <p style="margin:28px 0 0;text-align:center;">
+      <a href="${approveUrl}" style="display:inline-block;margin:4px;padding:12px 22px;border-radius:999px;background:#047857;color:#ffffff;font-weight:700;text-decoration:none;">Ver y aprobar el pago</a>
+      <a href="${rejectUrl}" style="display:inline-block;margin:4px;padding:12px 22px;border-radius:999px;background:#ffffff;border:1px solid #B91C1C;color:#B91C1C;font-weight:700;text-decoration:none;">Rechazar</a>
+    </p>
+    <p style="margin:12px 0 0;text-align:center;font-size:12px;color:#15223B99;">
+      Se abre el comprobante y te pide confirmar. Los botones sirven ${linkDays ?? 7} días y solo mientras este comprobante siga sin revisar.
+    </p>
+    <p style="margin:16px 0 0;text-align:center;font-size:13px;">
+      <a href="${reviewUrl}" style="color:#15223B;">Revisarlo en el panel</a>
+    </p>` : `
     <p style="margin:28px 0 0;text-align:center;">
       <a href="${reviewUrl}" style="display:inline-block;padding:12px 22px;border-radius:999px;background:${BRAND_GRADIENT};color:#ffffff;font-weight:700;text-decoration:none;">Revisar el comprobante</a>
-    </p>`;
+    </p>`}`;
   return layout("Comprobante por revisar", body);
 }
 

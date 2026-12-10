@@ -8,6 +8,7 @@ import { PRIVATE_BUCKET, ensurePrivateBucket, signPrivateUrl, supabaseAdmin } fr
 import { ENNEA_WHATSAPP } from "@/lib/contacto";
 import { consumeAttempt } from "@/server/services/rateLimit";
 import { getAlertSettings } from "@/server/services/errorAlerts";
+import { createReviewLinkToken, verifyReviewLinkToken, LINK_TTL_DAYS } from "@/lib/reviewLink";
 import { ensureInvoice, getBillingSettings, markPaid } from "@/server/services/billing";
 import {
   PLAN_LABELS, billingOf, priceFor, resolveBilling, crDay, crMidnight, nextPeriod, periodDueFor, upcomingPeriodFor,
@@ -309,6 +310,70 @@ export async function submitProof(session: OwnerSession, paymentId: string, form
   return { ok: true };
 }
 
+// ── Revisión desde el correo ────────────────────────────────────────────────
+
+const LINK_REVIEWER = "Superadmin (desde el correo)";
+
+/** La factura del enlace, si el comprobante del enlace sigue esperando revisión. */
+async function invoiceForLink(token: unknown) {
+  const link = verifyReviewLinkToken(token);
+  if (!link) return { link: null, inv: null, proof: null };
+  await connectToDatabase();
+  const inv = await Payment.findById(link.paymentId).lean() as InvoiceLean | null;
+  const proof = inv?.proofs?.find((p) => String(p._id) === link.proofId) ?? null;
+  return { link, inv, proof };
+}
+
+export type LinkReviewView =
+  | { state: "invalid" }
+  | { state: "done"; tenantName: string; period: string; result: "approved" | "rejected" | "closed" }
+  | {
+      state: "pending"; tenantName: string; period: string; amount: number; dueDate: string;
+      paidOn: string; method: string; reference: string; note: string; uploadedBy: string;
+      fileUrl: string | null; isPdf: boolean;
+    };
+
+/** Lo que ve la página del enlace. Abrirla no cambia nada. */
+export async function linkReviewView(token: unknown): Promise<LinkReviewView> {
+  const { inv, proof } = await invoiceForLink(token);
+  if (!inv || !proof) return { state: "invalid" };
+  const tenantName = inv.tenantName;
+  const period = periodLabel(inv.periodYear, inv.periodMonth);
+  if (proof.status !== "submitted" || !canReview(inv)) {
+    const result = proof.status === "approved" ? "approved" : proof.status === "rejected" ? "rejected" : "closed";
+    return { state: "done", tenantName, period, result };
+  }
+  return {
+    state: "pending", tenantName, period, amount: inv.amount, dueDate: formatCrDate(inv.dueDate),
+    paidOn: formatCrDate(proof.paidOn), method: proofMethodLabel(proof.method), reference: proof.reference,
+    note: proof.note, uploadedBy: proof.uploadedBy,
+    fileUrl: await signPrivateUrl(proof.path, VIEW_URL_SECONDS).catch(() => null),
+    isPdf: proof.contentType === "application/pdf",
+  };
+}
+
+/**
+ * Aprueba o rechaza desde el enlace del correo. Solo si ESE comprobante sigue esperando revisión:
+ * si el negocio subió otro, o ya se revisó en el panel, el enlace no hace nada.
+ */
+export async function reviewByLink(token: unknown, action: unknown, reason?: unknown) {
+  const { inv, proof } = await invoiceForLink(token);
+  if (!inv || !proof) throw new ServiceError(404, "Este enlace no es válido o ya venció. Revisá el pago en el panel.");
+  if (proof.status !== "submitted" || !canReview(inv)) throw new ServiceError(409, "Este comprobante ya se revisó.");
+  const latest = (inv.proofs ?? [])
+    .filter((p) => p.status === "submitted")
+    .sort((a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime())[0];
+  if (!latest || String(latest._id) !== String(proof._id)) {
+    throw new ServiceError(409, "El negocio subió otro comprobante después. Revisá el más reciente.");
+  }
+  if (action === "aprobar") return { result: "approved" as const, ...(await approveProofs(String(inv._id), LINK_REVIEWER)) };
+  if (action === "rechazar") {
+    await rejectProofs(String(inv._id), reason, LINK_REVIEWER);
+    return { result: "rejected" as const, reactivated: false };
+  }
+  throw new ServiceError(400, "Acción no válida");
+}
+
 /** Quita un comprobante que todavía nadie revisó (se equivocó de archivo, por ejemplo). */
 export async function deleteProof(session: OwnerSession, paymentId: string, proofId: string) {
   const id = validId(paymentId);
@@ -557,7 +622,7 @@ export async function paymentsGrid(months = 12, now = new Date()) {
 
 // ── Correos ─────────────────────────────────────────────────────────────────
 
-async function notifySuperadmin(inv: InvoiceLean, proof: { paidOn: Date; method: string; reference: string; note: string; uploadedBy: string }) {
+async function notifySuperadmin(inv: InvoiceLean, proof: { _id: mongoose.Types.ObjectId; paidOn: Date; method: string; reference: string; note: string; uploadedBy: string }) {
   const { recipients } = await getAlertSettings();
   if (!recipients?.length) return;
   const tenant = await Tenant.findById(inv.tenantId).select("name").lean() as { name: string } | null;
@@ -571,7 +636,15 @@ async function notifySuperadmin(inv: InvoiceLean, proof: { paidOn: Date; method:
     ...(proof.note ? [{ label: "Nota", value: proof.note }] : []),
     { label: "Lo subió", value: proof.uploadedBy },
   ];
-  const html = proofSubmittedEmailHtml({ tenantName, period, rows, reviewUrl: `${getBaseUrl()}/superadmin/pagos?tab=revisar` });
+  const token = createReviewLinkToken(String(inv._id), String(proof._id));
+  const linkUrl = `${getBaseUrl()}/revisar-pago/${token}`;
+  const html = proofSubmittedEmailHtml({
+    tenantName, period, rows,
+    reviewUrl: `${getBaseUrl()}/superadmin/pagos?tab=revisar`,
+    approveUrl: `${linkUrl}?accion=aprobar`,
+    rejectUrl: `${linkUrl}?accion=rechazar`,
+    linkDays: LINK_TTL_DAYS,
+  });
   await Promise.all(recipients.map((to) => sendMail({ to, subject: `Comprobante de ${tenantName}: ${period}`, html })));
 }
 

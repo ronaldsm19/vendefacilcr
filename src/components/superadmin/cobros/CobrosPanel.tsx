@@ -5,11 +5,12 @@ import {
   AlertTriangle, Ban, Bell, CalendarX, CircleAlert, Clock, Eye, FileText, Gift, Play, Power, PowerOff, Save,
   type LucideIcon,
 } from "lucide-react";
-import { formatCRC, periodLabel, crDay, nextPeriod, MONTH_NAMES, PLAN_KEYS, PLAN_LABELS, type PlanKey } from "@/lib/billing";
+import { formatCRC, formatCrDate, periodLabel, crDay, nextPeriod, MONTH_NAMES, PLAN_KEYS, PLAN_LABELS, type PlanKey } from "@/lib/billing";
 
 interface Settings {
   enabled: boolean;
   startPeriod: number | null;
+  startDate?: string | null;
   prices: Record<PlanKey, number>;
   reminderDays: number;
   graceDays: number;
@@ -223,7 +224,11 @@ export default function CobrosPanel() {
 
         <div className="sa-card-pad flex flex-col gap-4">
           {settings.enabled && settings.startPeriod && (
-            <p className="sa-muted">Maneja las facturas desde {periodOf(settings.startPeriod)}. Las anteriores no disparan avisos ni suspensiones.</p>
+            <p className="sa-muted">
+              {settings.startDate
+                ? `Maneja los cobros que vencen desde el ${formatCrDate(settings.startDate)}. Los anteriores no disparan avisos ni suspensiones.`
+                : `Maneja las facturas desde ${periodOf(settings.startPeriod)}. Las anteriores no disparan avisos ni suspensiones.`}
+            </p>
           )}
           {!cronConfigured && (
             <div className="sa-alert sa-alert-warn">

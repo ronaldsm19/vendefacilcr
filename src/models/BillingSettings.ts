@@ -23,6 +23,11 @@ export interface IBillingSettings {
   enabled: boolean;
   /** Primer mes (yyyymm) que maneja el cobro automático. null = nunca se encendió. */
   startPeriod: number | null;
+  /**
+   * Día en que se encendió por última vez: dentro del primer mes solo se manejan los cobros que vencen
+   * de ese día en adelante (cada negocio vence en su día). null = encendido antes de que existiera.
+   */
+  startDate: Date | null;
   prices: { emprende: number; pro: number; premium: number };
   /** Días antes del vencimiento para el primer recordatorio. */
   reminderDays: number;
@@ -62,6 +67,7 @@ const BillingSettingsSchema = new Schema<IBillingSettings>(
     key: { type: String, enum: ["global"], default: "global", unique: true },
     enabled: { type: Boolean, default: false },
     startPeriod: { type: Number, default: null },
+    startDate: { type: Date, default: null },
     prices: {
       emprende: { type: Number, default: DEFAULT_PLAN_PRICES.emprende },
       pro: { type: Number, default: DEFAULT_PLAN_PRICES.pro },

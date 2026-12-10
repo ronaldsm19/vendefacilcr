@@ -29,6 +29,7 @@ const PUBLIC_ROUTES: Record<string, string> = {
   'products/[id]/click': 'conteo de clics de la tienda pública',
   'products': 'cerrada: responde 410 a todo',
   'health': 'chequeo de vida',
+  'pagos/revision': 'aprobar/rechazar desde el correo; el enlace firmado y con vencimiento es la credencial; límite por IP',
 };
 
 function routeFiles(dir: string): string[] {

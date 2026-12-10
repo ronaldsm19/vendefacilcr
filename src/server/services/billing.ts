@@ -132,17 +132,29 @@ export async function updateBillingSettings(raw: Record<string, unknown>, update
 
   const current = await getBillingSettings();
   if (raw.enabled && !current.enabled) {
-    // Al encender, solo se manejan facturas desde el mes siguiente: las viejas "pendientes" que nunca
-    // se marcaron no pueden disparar una suspensión. Si se apaga y se vuelve a encender, igual.
+    // Al encender, solo se manejan los cobros que vencen de hoy en adelante: las facturas viejas
+    // "pendientes" que nunca se marcaron no pueden disparar una suspensión, pero el cobro de un negocio
+    // que vence más adelante en este mes (cada uno vence en su día) sí entra. Si se apaga y se vuelve
+    // a encender, igual.
     const { y, m } = crDay(new Date());
-    const next = nextPeriod(y, m);
-    set.startPeriod = Math.max(current.startPeriod ?? 0, periodKey(next.y, next.m));
+    set.startPeriod = Math.max(current.startPeriod ?? 0, periodKey(y, m));
+    set.startDate = startOfCrDay(new Date());
   }
 
   return BillingSettings.findOneAndUpdate({ key: "global" }, { $set: set }, { returnDocument: "after" }).lean() as Promise<Settings>;
 }
 
 // ── Facturas ────────────────────────────────────────────────────────────────
+
+/**
+ * Si el cobro automático maneja el mes (y, m) de un negocio: desde el primer mes en que se encendió y,
+ * dentro de ese mes, solo los cobros que vencen desde el día en que se encendió.
+ */
+function managesPeriod(settings: Pick<Settings, "startPeriod" | "startDate">, billing: TenantBilling, y: number, m: number): boolean {
+  if (!settings.startPeriod || periodKey(y, m) < settings.startPeriod) return false;
+  if (!settings.startDate) return true;
+  return periodDueFor(billing, y, m).getTime() >= startOfCrDay(new Date(settings.startDate)).getTime();
+}
 
 const isCourtesy = (price: PriceBreakdown) => price.free || price.amount === 0;
 
@@ -330,7 +342,9 @@ export async function runBillingCycle(
   const today = startOfCrDay(now);
   const { y, m } = crDay(now);
   const next = nextPeriod(y, m);
-  const startPeriod = settings.startPeriod ?? periodKey(next.y, next.m);
+  // Apagado (vista previa): lo que manejaría si se encendiera hoy.
+  const startPeriod = settings.startPeriod ?? periodKey(y, m);
+  const startDate = settings.startDate ?? (settings.enabled ? null : today);
   const actions: BillingAction[] = [];
 
   // onlySlugs: solo para pruebas en desarrollo (ver /api/superadmin/cobros/ejecutar).
@@ -357,6 +371,7 @@ export async function runBillingCycle(
     );
     for (const t of activeTenants) {
       if (existing.has(String(t._id)) || !p.near(t)) continue;
+      if (startDate && !managesPeriod({ startPeriod, startDate }, billingOf(t), p.y, p.m)) continue;
       const { doc, price } = invoiceFor(t, p.y, p.m, settings, now);
       actions.push({
         type: isCourtesy(price) ? "cortesia" : "factura", tenantSlug: t.slug, tenantName: t.name, amount: price.amount,
@@ -381,6 +396,8 @@ export async function runBillingCycle(
     if (!tenant) continue;
     // Con un comprobante esperando revisión no se recuerda, no se atrasa ni se suspende.
     if (inReview(inv)) continue;
+    // Un cobro que venció antes de encender el cobro automático no lo maneja.
+    if (startDate && !managesPeriod({ startPeriod, startDate }, billingOf(tenant), inv.periodYear, inv.periodMonth)) continue;
     const invDue = periodDueFor(billingOf(tenant), inv.periodYear, inv.periodMonth);
     if (isFreeOn(resolveBilling(tenant.plan, billingOf(tenant), invDue), invDue)) continue;
     const reminders = inv.reminders ?? {};
@@ -542,20 +559,21 @@ export async function markPaid(
   ).lean();
 
   let reactivated = false;
-  const tenant = await Tenant.findById(payment.tenantId).select("status suspendedReason").lean() as { status: string; suspendedReason?: string } | null;
+  const tenant = await Tenant.findById(payment.tenantId).select("status suspendedReason billing").lean() as { status: string; suspendedReason?: string; billing?: Partial<TenantBilling> } | null;
   if (tenant?.status === "suspended" && tenant.suspendedReason === "falta_pago") {
     const settings = await getBillingSettings();
     let overdue = false;
     if (settings.startPeriod) {
       const sy = Math.floor(settings.startPeriod / 100);
       const sm = settings.startPeriod % 100;
-      overdue = Boolean(await Payment.exists({
+      const candidates = await Payment.find({
         tenantId: payment.tenantId,
         _id: { $ne: payment._id },
         status: { $in: ["pending", "late"] },
         dueDate: { $lt: addDays(startOfCrDay(new Date()), -settings.graceDays) },
         $or: [{ periodYear: { $gt: sy } }, { periodYear: sy, periodMonth: { $gte: sm } }],
-      }));
+      }).select("periodYear periodMonth").lean() as unknown as { periodYear: number; periodMonth: number }[];
+      overdue = candidates.some((c) => managesPeriod(settings, billingOf(tenant), c.periodYear, c.periodMonth));
     }
     if (!overdue) {
       const r = await Tenant.updateOne(
@@ -702,7 +720,7 @@ export async function updateTenantBilling(tenantId: string, raw: Record<string, 
  * Pone al precio de hoy las facturas sin pagar de este mes en adelante (cortesía si quedan en cero),
  * con el plan actual del negocio. Se llama al cambiar su cobro (descuento, cortesía, fundador) y al
  * cambiarle el plan: la factura del mes pudo crearse antes, cuando el dueño abrió Mensualidad, con el
- * precio o el plan viejo. Los meses pasados no se tocan.
+ * precio o el plan viejo. De los meses pasados solo pasan a cortesía los que ahora caen sin costo.
  */
 export async function repriceOpenInvoices(
   tenant: Pick<TenantLean, "_id" | "plan" | "billing">,
@@ -734,6 +752,26 @@ export async function repriceOpenInvoices(
       $set: {
         plan: tenant.plan, amount: price.amount, listAmount: price.listAmount,
         discountAmount: price.discountAmount, discountLabel: price.discountLabel, status, dueDate,
+      },
+    });
+    recalculated += r.modifiedCount;
+  }
+
+  // Meses pasados sin pagar: no se les cambia el precio (pudieron pagarse por fuera), pero si con el
+  // cobro nuevo caen en un periodo sin costo (lo marcaron fundador o le dieron cortesía con fecha
+  // hacia atrás) pasan a cortesía. Antes quedaban "pendientes" aunque ese mes era gratis.
+  const older = await Payment.find({
+    tenantId: tenant._id,
+    status: { $in: ["pending", "late"] },
+    $or: [{ periodYear: { $lt: y } }, { periodYear: y, periodMonth: { $lt: m } }],
+  }).lean() as unknown as PaymentLean[];
+  for (const inv of older) {
+    const price = priceFor(tenant.plan, billingOf(tenant), settings.prices, periodDueFor(billingOf(tenant), inv.periodYear, inv.periodMonth));
+    if (!isCourtesy(price)) continue;
+    const r = await Payment.updateOne({ _id: inv._id, status: inv.status }, {
+      $set: {
+        plan: tenant.plan, amount: 0, listAmount: price.listAmount,
+        discountAmount: price.discountAmount, discountLabel: price.discountLabel, status: "cortesia",
       },
     });
     recalculated += r.modifiedCount;
@@ -787,12 +825,13 @@ export async function ownerBillingView(tenantId: string, now = new Date()) {
     const sy = Math.floor(settings.startPeriod / 100);
     const sm = settings.startPeriod % 100;
     // Un mes con el comprobante en revisión no se le recuerda: ya pagó, falta que lo veamos.
-    const open = await Payment.findOne({
+    const open = (await Payment.find({
       tenantId: tenant._id,
       status: { $in: ["pending", "late"] },
       "review.status": { $ne: "submitted" },
       $or: [{ periodYear: { $gt: sy } }, { periodYear: sy, periodMonth: { $gte: sm } }],
-    }).sort({ dueDate: 1 }).lean() as PaymentLean | null;
+    }).sort({ dueDate: 1 }).lean() as unknown as PaymentLean[])
+      .find((p) => managesPeriod(settings, billingOf(tenant), p.periodYear, p.periodMonth)) ?? null;
     if (open) {
       const daysToDue = daysBetween(now, open.dueDate);
       invoice = {
