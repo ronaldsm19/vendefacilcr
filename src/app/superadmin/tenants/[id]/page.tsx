@@ -490,7 +490,7 @@ export default function TenantDetailPage() {
 
       {/* ── Cobros ── */}
       <div role="tabpanel" id="panel-cobros" aria-labelledby="tab-cobros" hidden={tab !== "cobros"} className="flex flex-col gap-6">
-        <TenantBillingCard tenantId={id} tenantEmail={tenant.email} />
+        <TenantBillingCard tenantId={id} tenantEmail={tenant.email} onChanged={reloadPayments} />
 
         <section className="sa-card">
           <div className="sa-card-head">

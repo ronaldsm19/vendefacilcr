@@ -68,7 +68,7 @@ function billingFromForm(f: Form): TenantBilling {
 }
 
 /** Precio especial del negocio (descuento o sin costo), con vista previa y aviso de cobro manual. */
-export default function TenantBillingCard({ tenantId, tenantEmail }: { tenantId: string; tenantEmail: string }) {
+export default function TenantBillingCard({ tenantId, tenantEmail, onChanged }: { tenantId: string; tenantEmail: string; /** Al guardar: la página recarga su historial de pagos. */ onChanged?: () => void }) {
   const [view, setView] = useState<View | null>(null);
   const [form, setForm] = useState<Form | null>(null);
   const [saving, setSaving] = useState(false);
@@ -132,6 +132,7 @@ export default function TenantBillingCard({ tenantId, tenantEmail }: { tenantId:
       if (!res.ok) { setMsg({ ok: false, text: d.error ?? "No se pudo guardar" }); return; }
       setView(d);
       setForm(toForm(d.billing));
+      onChanged?.();
       setMsg({ ok: true, text: d.recalculated ? `Guardado · ${d.recalculated} factura(s) sin pagar recalculada(s)` : "Guardado" });
     } catch {
       setMsg({ ok: false, text: "Error de red al guardar" });
