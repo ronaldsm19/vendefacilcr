@@ -30,9 +30,9 @@ const lato = Lato({
 });
 
 export const metadata: Metadata = {
-  title: "Ennea | Comandas, caja y números para tu restaurante",
+  title: "Ennea | Comandas, caja y números para tu cafetería",
   description:
-    "Comandas, caja, inventario y gastos en un solo lugar para restaurantes, sodas y cafeterías de Costa Rica.",
+    "Comandas, caja, inventario y gastos en un solo sistema para cafeterías de Costa Rica.",
   // La campana de Ennea: SVG para los navegadores actuales, .ico para los viejos y para Google, y un
   // PNG para el ícono que guarda el iPhone (Safari no acepta SVG ahí).
   icons: {
@@ -43,8 +43,8 @@ export const metadata: Metadata = {
     apple: "/apple-touch-icon.png",
   },
   openGraph: {
-    title: "Ennea | Comandas, caja y números para tu restaurante",
-    description: "Comandas, caja, inventario y gastos en un solo lugar para restaurantes de Costa Rica.",
+    title: "Ennea | Comandas, caja y números para tu cafetería",
+    description: "Comandas, caja, inventario y gastos en un solo sistema para cafeterías de Costa Rica.",
     type: "website",
   },
 };

@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 
 export const runtime = "edge";
-export const alt = "Ennea: comandas, caja, inventario y gastos en un solo lugar";
+export const alt = "Ennea: sabé cuánto gana tu cafetería cada día";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -38,13 +38,13 @@ export default function OgImage() {
 
         <div style={{ display: "flex", flexDirection: "column" }}>
           <div style={{ fontSize: 86, lineHeight: 1.04, letterSpacing: "-2px", maxWidth: 1000, display: "flex", flexWrap: "wrap" }}>
-            Que tu restaurante llegue a la meta del mes.
+            Sabé cuánto gana tu cafetería cada día.
           </div>
           <div style={{ width: 220, height: 10, borderRadius: 5, background: BRASS, marginTop: 30 }} />
         </div>
 
         <div style={{ fontSize: 30, color: "#CBD2DE" }}>
-          Comandas, caja, inventario y gastos en un solo lugar · Costa Rica
+          Caja clara cada noche, sin Excel · Para cafeterías de Costa Rica
         </div>
       </div>
     ),
