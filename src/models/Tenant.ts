@@ -81,6 +81,8 @@ export interface ITenant {
     freeEndNoticeAt: Date | null;
     /** Programa Restaurantes Fundadores: primer mes del programa; null = no está (ver lib/billing). */
     founderStart: Date | null;
+    /** Inicio del servicio: fija el día de cobro de cada mes; null = el día 1 (ver lib/billing). */
+    billingStart: Date | null;
   };
   theme: ITenantTheme;
   menuConfig: IMenuConfig;
@@ -127,6 +129,7 @@ const TenantSchema = new Schema(
       freeReason:      { type: String, default: "", maxlength: 60 },
       freeEndNoticeAt: { type: Date, default: null },
       founderStart:    { type: Date, default: null },
+      billingStart:    { type: Date, default: null },
     },
     theme: {
       primaryColor:    { type: String, default: "#6366F1" },

@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Award, BadgePercent, CircleAlert, Clock, Gift, Send, Save, TriangleAlert } from "lucide-react";
 import {
-  priceFor, formatCRC, formatCrDate, toInputDate, fromInputDate, toInputMonth, fromInputMonth, periodLabel, crDay, nextPeriod,
-  periodDueDate, founderSchedule, FOUNDER_PLAN, FOUNDER_STAGES,
+  priceFor, formatCRC, formatCrDate, toInputDate, fromInputDate, periodLabel, crDay, nextPeriod,
+  periodDueFor, billingDayOf, founderStageDates, FOUNDER_PLAN, FOUNDER_STAGES,
   PLAN_LABELS, type PlanKey, type TenantBilling, type DiscountType, type PriceBreakdown,
 } from "@/lib/billing";
 
@@ -28,18 +28,14 @@ interface Form {
   freeUntil: string;
   freeReason: string;
   founder: boolean;
-  /** AAAA-MM: el primer mes del programa (el mes sin costo). */
+  /** AAAA-MM-DD: el día en que empezó el programa (su primer mes es sin costo). */
   founderStart: string;
+  /** AAAA-MM-DD: el día en que el negocio empezó con nosotros; fija su día de cobro. */
+  billingStart: string;
 }
 
 const PREVIEW_TITLES = ["Este mes", "Mes siguiente"];
 
-/** Primer mes sugerido: este mes si todavía va por la primera quincena, si no el siguiente. */
-function defaultFounderMonth(): string {
-  const { y, m, d } = crDay(new Date());
-  const start = d <= 15 ? { y, m } : nextPeriod(y, m);
-  return `${start.y}-${String(start.m).padStart(2, "0")}`;
-}
 
 function toForm(b: TenantBilling): Form {
   return {
@@ -51,7 +47,9 @@ function toForm(b: TenantBilling): Form {
     freeUntil: toInputDate(b.freeUntil),
     freeReason: b.freeReason,
     founder: Boolean(b.founderStart),
-    founderStart: toInputMonth(b.founderStart) || defaultFounderMonth(),
+    // Sugerido: el inicio del servicio (el programa arranca cuando el negocio entra), si no hoy.
+    founderStart: toInputDate(b.founderStart) || toInputDate(b.billingStart) || toInputDate(new Date()),
+    billingStart: toInputDate(b.billingStart),
   };
 }
 
@@ -64,7 +62,8 @@ function billingFromForm(f: Form): TenantBilling {
     free: f.free,
     freeUntil: fromInputDate(f.freeUntil),
     freeReason: f.freeReason,
-    founderStart: f.founder ? fromInputMonth(f.founderStart) : null,
+    founderStart: f.founder ? fromInputDate(f.founderStart) : null,
+    billingStart: fromInputDate(f.billingStart) ?? (f.founder ? fromInputDate(f.founderStart) : null),
   };
 }
 
@@ -101,9 +100,10 @@ export default function TenantBillingCard({ tenantId, tenantEmail }: { tenantId:
   }
 
   const billing = billingFromForm(form);
-  const previews: { label: string; price: PriceBreakdown }[] = periods.map((p) => ({
+  const previews: { label: string; due: string; price: PriceBreakdown }[] = periods.map((p) => ({
     label: periodLabel(p.y, p.m),
-    price: priceFor(view.plan, billing, view.prices, periodDueDate(p.y, p.m)),
+    due: formatCrDate(periodDueFor(billing, p.y, p.m)),
+    price: priceFor(view.plan, billing, view.prices, periodDueFor(billing, p.y, p.m)),
   }));
   const set = <K extends keyof Form>(key: K, value: Form[K]) => { setForm({ ...form, [key]: value }); setMsg(null); };
 
@@ -125,6 +125,7 @@ export default function TenantBillingCard({ tenantId, tenantEmail }: { tenantId:
           freeReason: form.freeReason,
           founder: form.founder,
           founderStart: form.founderStart,
+          billingStart: form.billingStart,
         }),
       });
       const d = await res.json();
@@ -176,9 +177,9 @@ export default function TenantBillingCard({ tenantId, tenantEmail }: { tenantId:
 
         {/* Vista previa de lo que paga */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {previews.map(({ label, price }, i) => (
+          {previews.map(({ label, due, price }, i) => (
             <div key={label} className="sa-inset px-4 py-3">
-              <p className="sa-stat-label">{PREVIEW_TITLES[i]} · {label}</p>
+              <p className="sa-stat-label">{PREVIEW_TITLES[i]} · {label} · vence el {due}</p>
               <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
                 {price.discountAmount > 0 && (
                   <s className="sa-muted sa-num" title="Precio de lista">{formatCRC(price.listAmount)}</s>
@@ -195,6 +196,19 @@ export default function TenantBillingCard({ tenantId, tenantEmail }: { tenantId:
               )}
             </div>
           ))}
+        </div>
+
+        {/* Día de cobro */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className="sa-field">
+            <span className="sa-label">Inicio del servicio</span>
+            <input type="date" value={form.billingStart} onChange={(e) => set("billingStart", e.target.value)} className="sa-input" />
+          </label>
+          <p className="sa-help self-end">
+            {form.billingStart || form.founder
+              ? `Cada mes le vence el día ${billingDayOf(billing)} (en meses más cortos, el último día).`
+              : "Sin fecha: le vence el día 1 de cada mes. Poné el día en que empezó con nosotros para cobrarle desde esa fecha."}
+          </p>
         </div>
 
         {/* Programa Restaurantes Fundadores */}
@@ -312,8 +326,8 @@ function FounderSection({ view, form, set }: {
   const wasFounder = Boolean(view.billing.founderStart);
   const isPremium = view.plan === FOUNDER_PLAN;
   const full = !wasFounder && view.founderSlots.used >= view.founderSlots.total;
-  const start = fromInputMonth(form.founderStart);
-  const plan = start ? founderSchedule(start) : null;
+  const start = fromInputDate(form.founderStart);
+  const plan = start ? founderStageDates(start) : null;
   const { halfPercent, foreverPercent } = FOUNDER_STAGES;
 
   return (
@@ -337,18 +351,18 @@ function FounderSection({ view, form, set }: {
       {form.founder && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="sa-field">
-            <span className="sa-label">Primer mes (sin costo)</span>
-            <input type="month" value={form.founderStart} onChange={(e) => set("founderStart", e.target.value)} className="sa-input" />
+            <span className="sa-label">Inicio del programa (primer mes sin costo)</span>
+            <input type="date" value={form.founderStart} onChange={(e) => set("founderStart", e.target.value)} className="sa-input" />
           </label>
           {plan && (
             <ul className="sa-inset flex flex-col gap-1 px-4 py-3 text-[13px]" aria-label="Calendario del programa">
-              <li><span className="sa-strong capitalize">{plan.free}</span>: sin costo</li>
-              <li><span className="sa-strong capitalize">{plan.halfFrom}</span> a <span className="sa-strong">{plan.halfTo}</span>: {halfPercent}% de descuento</li>
+              <li><span className="sa-strong">{plan.freeFrom}</span> al <span className="sa-strong">{plan.freeTo}</span>: sin costo</li>
+              <li><span className="sa-strong">{plan.halfFrom}</span> al <span className="sa-strong">{plan.halfTo}</span>: {halfPercent}% de descuento</li>
               <li>Desde <span className="sa-strong">{plan.foreverFrom}</span>: {foreverPercent}% para siempre</li>
             </ul>
           )}
           <p className="sa-help sm:col-span-2">
-            El sistema cambia de etapa solo, mes a mes. Si el negocio deja el plan Premium, paga el precio de lista de su plan;
+            Los meses se cuentan desde ese día (entró el 14 → cada etapa empieza un 14). El sistema cambia de etapa solo. Si el negocio deja el plan Premium, paga el precio de lista de su plan;
             al quitarlo del programa, el cupo queda libre. El descuento o la cortesía manuales no aplican mientras esté en el programa.
           </p>
         </div>

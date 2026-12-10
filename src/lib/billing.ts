@@ -31,11 +31,16 @@ export interface TenantBilling {
    * campos de arriba (ver resolveBilling).
    */
   founderStart: Date | string | null;
+  /**
+   * Inicio del servicio: el día en que el negocio empezó con nosotros. Fija su día de cobro (entró el
+   * 14 → cada mes vence el 14). null = negocio viejo sin fecha: vence el día 1, como siempre.
+   */
+  billingStart: Date | string | null;
 }
 
 export const DEFAULT_TENANT_BILLING: TenantBilling = {
   discountType: "none", discountValue: 0, discountUntil: null, discountLabel: "",
-  free: false, freeUntil: null, freeReason: "", founderStart: null,
+  free: false, freeUntil: null, freeReason: "", founderStart: null, billingStart: null,
 };
 
 // ── Programa Restaurantes Fundadores ────────────────────────────────────────
@@ -124,8 +129,33 @@ export function nextPeriod(y: number, m: number): { y: number; m: number } {
 
 export const periodKey = (y: number, m: number) => y * 100 + m;
 
-/** Fecha de vencimiento de un mes: el día de cobro a las 00:00 de CR. */
-export const periodDueDate = (y: number, m: number, dueDay = 1) => crMidnight(y, m, dueDay);
+/** Fecha de vencimiento de un mes: el día de cobro a las 00:00 de CR (el 31 cae el último día en meses cortos). */
+export const periodDueDate = (y: number, m: number, dueDay = 1) => crMidnight(y, m, Math.min(dueDay, daysInMonth(y, m)));
+
+export function daysInMonth(y: number, m: number): number {
+  return crDay(crMidnight(y, m + 1, 0)).d;
+}
+
+/** El día del mes en que le vence la mensualidad a un negocio: el de su inicio del servicio (o del programa de fundadores); si no tiene, el 1. */
+export function billingDayOf(billing: Pick<TenantBilling, "billingStart" | "founderStart">): number {
+  const start = billing.billingStart ?? billing.founderStart;
+  return start ? crDay(new Date(start)).d : 1;
+}
+
+/** Vencimiento del mes (y, m) de un negocio, según su día de cobro. */
+export function periodDueFor(billing: Pick<TenantBilling, "billingStart" | "founderStart">, y: number, m: number): Date {
+  return periodDueDate(y, m, billingDayOf(billing));
+}
+
+/** El primer cobro de un negocio que vence hoy o después: el mes y su vencimiento. */
+export function upcomingPeriodFor(billing: Pick<TenantBilling, "billingStart" | "founderStart">, now: Date): { y: number; m: number; due: Date } {
+  const today = startOfCrDay(now);
+  const { y, m } = crDay(now);
+  const due = periodDueFor(billing, y, m);
+  if (due.getTime() >= today.getTime()) return { y, m, due };
+  const n = nextPeriod(y, m);
+  return { ...n, due: periodDueFor(billing, n.y, n.m) };
+}
 
 // ── Precio ──────────────────────────────────────────────────────────────────
 
@@ -149,11 +179,16 @@ export function toInputMonth(date: Date | string | null | undefined): string {
   return `${y}-${String(m).padStart(2, "0")}`;
 }
 
-/** Meses de cobro entre el primer mes del programa y el mes del día dado (0 = el primer mes). */
+/**
+ * Meses de cobro cumplidos desde el inicio del programa hasta el día dado (0 = el primer mes). Se
+ * cuentan de aniversario a aniversario: si entró el 14 de noviembre, del 14/11 al 13/12 es el mes 0
+ * y el 14/12 empieza el mes 1. Con inicio el día 1 es lo mismo que contar meses de calendario.
+ */
 function monthsSince(start: Date | string, day: Date): number {
   const s = crDay(new Date(start));
   const d = crDay(day);
-  return (d.y * 12 + d.m) - (s.y * 12 + s.m);
+  const months = (d.y * 12 + d.m) - (s.y * 12 + s.m);
+  return d.d < Math.min(s.d, daysInMonth(d.y, d.m)) ? months - 1 : months;
 }
 
 /** Las etapas del programa a partir de su primer mes, para mostrarlas ("diciembre 2026", etc.). */
@@ -170,6 +205,23 @@ export function founderSchedule(start: Date | string) {
 }
 
 /**
+ * Las etapas del programa con fechas exactas, contadas de aniversario a aniversario desde su inicio
+ * (entró el 14/11 → sin costo hasta el 13/12, al 50% del 14/12 al 13/03, el 20% desde el 14/03).
+ */
+export function founderStageDates(start: Date | string) {
+  const s = crDay(new Date(start));
+  const anniversary = (offset: number) => { const a = crDay(crMidnight(s.y, s.m + offset, 1)); return periodDueDate(a.y, a.m, s.d); };
+  const { freeMonths, halfMonths } = FOUNDER_STAGES;
+  return {
+    freeFrom: formatCrDate(anniversary(0)),
+    freeTo: formatCrDate(addDays(anniversary(freeMonths), -1)),
+    halfFrom: formatCrDate(anniversary(freeMonths)),
+    halfTo: formatCrDate(addDays(anniversary(freeMonths + halfMonths), -1)),
+    foreverFrom: formatCrDate(anniversary(freeMonths + halfMonths)),
+  };
+}
+
+/**
  * El cobro que rige un día dado. Para un negocio del programa de fundadores en el plan Premium, sale
  * del calendario del programa; para cualquier otro, es el que definió el superadmin tal cual.
  * Las fechas "hasta" que devuelve son las del fin de cada etapa, para mostrarlas al dueño.
@@ -177,7 +229,11 @@ export function founderSchedule(start: Date | string) {
 export function resolveBilling(plan: string, billing: TenantBilling, day: Date): TenantBilling {
   if (!billing.founderStart || plan !== FOUNDER_PLAN) return billing;
   const s = crDay(new Date(billing.founderStart));
-  const lastDayOf = (offset: number) => crMidnight(s.y, s.m + offset + 1, 0);
+  // Último día de una etapa: el día antes del aniversario siguiente (con inicio el 1, el último del mes).
+  const lastDayOf = (offset: number) => {
+    const a = crDay(crMidnight(s.y, s.m + offset + 1, 1));
+    return addDays(periodDueDate(a.y, a.m, s.d), -1);
+  };
   const k = monthsSince(billing.founderStart, day);
   const { freeMonths, halfMonths, halfPercent, foreverPercent } = FOUNDER_STAGES;
   const base = { ...billing, free: false, freeUntil: null, freeReason: "", discountLabel: FOUNDER_LABEL, discountType: "percent" as const };

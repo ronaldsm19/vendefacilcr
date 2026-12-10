@@ -2,7 +2,6 @@ import mongoose from "mongoose";
 import { connectToDatabase } from "@/lib/mongodb";
 import { Tenant } from "@/models/Tenant";
 import { Payment } from "@/models/Payment";
-import { BILLING_DUE_DAY } from "@/models/BillingSettings";
 import { ServiceError } from "@/server/errors";
 import { sendMail, billingEmailHtml, proofSubmittedEmailHtml, getBaseUrl, escapeHtml } from "@/lib/email";
 import { PRIVATE_BUCKET, ensurePrivateBucket, signPrivateUrl, supabaseAdmin } from "@/lib/supabase";
@@ -11,7 +10,7 @@ import { consumeAttempt } from "@/server/services/rateLimit";
 import { getAlertSettings } from "@/server/services/errorAlerts";
 import { ensureInvoice, getBillingSettings, markPaid } from "@/server/services/billing";
 import {
-  PLAN_LABELS, billingOf, priceFor, resolveBilling, crDay, crMidnight, nextPeriod, periodDueDate,
+  PLAN_LABELS, billingOf, priceFor, resolveBilling, crDay, crMidnight, nextPeriod, periodDueFor, upcomingPeriodFor,
   periodLabel, formatCrDate, formatCRC, daysBetween, startOfCrDay, addDays,
   type PlanKey, type TenantBilling,
 } from "@/lib/billing";
@@ -150,7 +149,7 @@ async function ensureOwnerInvoices(tenant: TenantLean, now: Date) {
   const { y, m } = crDay(now);
   const next = nextPeriod(y, m);
   const periods = [{ y, m }];
-  if (daysBetween(startOfCrDay(now), periodDueDate(next.y, next.m, BILLING_DUE_DAY)) <= settings.reminderDays) periods.push(next);
+  if (daysBetween(startOfCrDay(now), periodDueFor(billingOf(tenant), next.y, next.m)) <= settings.reminderDays) periods.push(next);
   for (const p of periods) {
     if (shownToOwner(p.y, p.m)) await ensureInvoice(tenant as never, p.y, p.m, settings, now);
   }
@@ -198,7 +197,7 @@ function upcomingChange(tenant: TenantLean, prices: Record<PlanKey, number>, y: 
   let p = { y, m };
   for (let i = 0; i < 12; i++) {
     p = nextPeriod(p.y, p.m);
-    const price = priceFor(tenant.plan, billingOf(tenant), prices, periodDueDate(p.y, p.m, BILLING_DUE_DAY));
+    const price = priceFor(tenant.plan, billingOf(tenant), prices, periodDueFor(billingOf(tenant), p.y, p.m));
     if (price.amount !== current) {
       return { from: periodLabel(p.y, p.m), amount: price.amount, label: price.free ? "Sin costo" : price.discountLabel };
     }
@@ -219,8 +218,9 @@ export async function ownerMonthlyView(session: OwnerSession, now = new Date()) 
     Payment.find({ tenantId, ...shownToOwnerFilter() }).sort({ periodYear: -1, periodMonth: -1 }).lean() as unknown as Promise<InvoiceLean[]>,
   ]);
 
+  // El cobro que viene (el de este mes si todavía no le venció, si no el siguiente), con su precio.
   const { y, m } = crDay(now);
-  const due = periodDueDate(y, m, BILLING_DUE_DAY);
+  const { due } = upcomingPeriodFor(billingOf(tenant), now);
   const resolved = resolveBilling(tenant.plan, billingOf(tenant), due);
   const price = priceFor(tenant.plan, billingOf(tenant), settings.prices, due);
 

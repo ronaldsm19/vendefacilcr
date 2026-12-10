@@ -5,7 +5,7 @@ import { TenantRequest } from "@/models/TenantRequest";
 import { Tenant } from "@/models/Tenant";
 import { User } from "@/models/User";
 import { ensureInvoice, getBillingSettings } from "@/server/services/billing";
-import { crDay } from "@/lib/billing";
+import { crDay, startOfCrDay } from "@/lib/billing";
 import { getSuperadminSession } from "@/lib/auth";
 
 function generateTempPassword(): string {
@@ -55,6 +55,8 @@ export async function PATCH(
         plan:           tenantReq.plan,
         planLimits:     true,
         status:         "active",
+        // El día en que entra fija su día de cobro (entró el 14 → le vence cada 14).
+        billing:        { billingStart: startOfCrDay(new Date()) },
         theme: { primaryColor: "#6366F1", secondaryColor: "#8B5CF6", accentColor: "#F59E0B" },
       });
     } catch (err) {
@@ -72,12 +74,12 @@ export async function PATCH(
       return NextResponse.json({ error: "Error al crear el usuario admin" }, { status: 500 });
     }
 
-    // Factura del primer mes, con el precio de la configuración de cobros. Como se crea a mitad de
-    // mes, vence dentro de los días de aviso y no el día 1 que ya pasó.
+    // Factura del primer mes, con el precio de la configuración de cobros. Vence dentro de los días
+    // de aviso (nunca el mismo día en que entra).
     try {
       const { y, m } = crDay(new Date());
       await ensureInvoice(
-        { _id: tenant._id, slug: tenant.slug, name: tenant.name, email: tenant.email, plan: tenant.plan, status: "active" },
+        { _id: tenant._id, slug: tenant.slug, name: tenant.name, email: tenant.email, plan: tenant.plan, status: "active", billing: tenant.billing },
         y, m, await getBillingSettings(),
       );
     } catch { /* non-critical */ }

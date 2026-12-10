@@ -11,7 +11,7 @@ import { forgetTenantStatus } from "@/server/services/tenantAccess";
 import {
   PLAN_KEYS, PLAN_LABELS, DEFAULT_PLAN_PRICES, PAYMENT_METHODS, billingOf, priceFor, isFreeOn, crDay, crMidnight, startOfCrDay,
   resolveBilling, fromInputMonth, FOUNDER_SLOTS, FOUNDER_PLAN,
-  addDays, daysBetween, formatCrDate, formatCRC, periodLabel, nextPeriod, periodKey, periodDueDate,
+  addDays, daysBetween, formatCrDate, formatCRC, periodLabel, nextPeriod, periodKey, periodDueDate, periodDueFor, upcomingPeriodFor,
   type PlanKey, type TenantBilling, type PriceBreakdown, type DiscountType,
 } from "@/lib/billing";
 
@@ -151,7 +151,7 @@ const isCourtesy = (price: PriceBreakdown) => price.free || price.amount === 0;
  * nuevo a mitad de mes, o reactivado) nunca vence en el pasado: vence dentro de los días de aviso.
  */
 function invoiceFor(tenant: TenantLean, y: number, m: number, settings: Settings, today: Date) {
-  const periodDue = periodDueDate(y, m, BILLING_DUE_DAY);
+  const periodDue = periodDueFor(billingOf(tenant), y, m);
   const dueDate = new Date(Math.max(periodDue.getTime(), addDays(startOfCrDay(today), settings.reminderDays).getTime()));
   const price = priceFor(tenant.plan, billingOf(tenant), settings.prices, periodDue);
   return {
@@ -344,9 +344,10 @@ export async function runBillingCycle(
     return { ranAt: now.toISOString(), dryRun, enabled: false, startPeriod, actions, summary: "El cobro automático está apagado", upcoming };
   }
 
-  // 1. Facturas del mes actual y, si ya está dentro de los días de aviso, del siguiente.
-  const periods = [{ y, m }];
-  if (daysBetween(today, periodDueDate(next.y, next.m, BILLING_DUE_DAY)) <= settings.reminderDays) periods.push(next);
+  // 1. Facturas del mes actual y, si ya está dentro de los días de aviso, del siguiente (cada negocio
+  // con su día de cobro: el del día 1 entra antes que el del 14).
+  const nextIsNear = (t: TenantLean) => daysBetween(today, periodDueFor(billingOf(t), next.y, next.m)) <= settings.reminderDays;
+  const periods = [{ y, m, near: () => true }, { ...next, near: nextIsNear }];
   const virtual: PaymentLean[] = [];
   for (const p of periods) {
     if (periodKey(p.y, p.m) < startPeriod) continue;
@@ -355,7 +356,7 @@ export async function runBillingCycle(
         .map((x) => String(x.tenantId)),
     );
     for (const t of activeTenants) {
-      if (existing.has(String(t._id))) continue;
+      if (existing.has(String(t._id)) || !p.near(t)) continue;
       const { doc, price } = invoiceFor(t, p.y, p.m, settings, now);
       actions.push({
         type: isCourtesy(price) ? "cortesia" : "factura", tenantSlug: t.slug, tenantName: t.name, amount: price.amount,
@@ -380,7 +381,7 @@ export async function runBillingCycle(
     if (!tenant) continue;
     // Con un comprobante esperando revisión no se recuerda, no se atrasa ni se suspende.
     if (inReview(inv)) continue;
-    const invDue = periodDueDate(inv.periodYear, inv.periodMonth, BILLING_DUE_DAY);
+    const invDue = periodDueFor(billingOf(tenant), inv.periodYear, inv.periodMonth);
     if (isFreeOn(resolveBilling(tenant.plan, billingOf(tenant), invDue), invDue)) continue;
     const reminders = inv.reminders ?? {};
     const daysToDue = daysBetween(today, inv.dueDate);
@@ -440,9 +441,7 @@ export async function runBillingCycle(
     const left = daysBetween(today, new Date(b.freeUntil));
     if (left < 0 || left > 7) continue;
     const freeUntil = new Date(b.freeUntil);
-    const after = crDay(addDays(freeUntil, 1));
-    const firstPeriod = after.d === 1 ? after : nextPeriod(after.y, after.m);
-    const nextDue = periodDueDate(firstPeriod.y, firstPeriod.m, BILLING_DUE_DAY);
+    const nextDue = upcomingPeriodFor(billingOf(t), addDays(freeUntil, 1)).due;
     const nextPrice = priceFor(t.plan, { ...b, free: false }, settings.prices, nextDue);
     const action: BillingAction = { type: "fin_gratis", tenantSlug: t.slug, tenantName: t.name, amount: nextPrice.amount, detail: `termina el ${formatCrDate(freeUntil)}` };
     actions.push(action);
@@ -470,15 +469,22 @@ export async function runBillingCycle(
 
 /** Lo próximo que va a pasar: el siguiente cobro, cuándo sale el aviso y cuánto se espera. */
 function buildUpcoming(tenants: TenantLean[], settings: Settings, y: number, m: number): BillingRunResult["upcoming"] {
-  const due = periodDueDate(y, m, BILLING_DUE_DAY);
+  // Cada negocio vence en su día de cobro: se muestra el primer vencimiento del mes.
+  let due = periodDueDate(y, m, BILLING_DUE_DAY);
+  let first: Date | null = null;
   let expected = 0;
   let paying = 0;
   let courtesies = 0;
   for (const t of tenants) {
-    const price = priceFor(t.plan, billingOf(t), settings.prices, due);
+    const tDue = periodDueFor(billingOf(t), y, m);
+    const price = priceFor(t.plan, billingOf(t), settings.prices, tDue);
     if (isCourtesy(price)) courtesies++;
-    else { paying++; expected += price.amount; }
+    else {
+      paying++; expected += price.amount;
+      if (!first || tDue.getTime() < first.getTime()) first = tDue;
+    }
   }
+  if (first) due = first;
   return {
     period: periodLabel(y, m),
     reminderDate: formatCrDate(addDays(due, -settings.reminderDays)),
@@ -617,8 +623,8 @@ export async function tenantBillingView(tenantId: string) {
     founderSlots: { used: foundersUsed, total: FOUNDER_SLOTS },
     prices: settings.prices,
     automationEnabled: settings.enabled,
-    current: { period: periodLabel(y, m), ...priceFor(tenant.plan, billingOf(tenant), settings.prices, periodDueDate(y, m, BILLING_DUE_DAY)) },
-    next: { period: periodLabel(next.y, next.m), ...priceFor(tenant.plan, billingOf(tenant), settings.prices, periodDueDate(next.y, next.m, BILLING_DUE_DAY)) },
+    current: { period: periodLabel(y, m), dueDate: formatCrDate(periodDueFor(billingOf(tenant), y, m)), ...priceFor(tenant.plan, billingOf(tenant), settings.prices, periodDueFor(billingOf(tenant), y, m)) },
+    next: { period: periodLabel(next.y, next.m), dueDate: formatCrDate(periodDueFor(billingOf(tenant), next.y, next.m)), ...priceFor(tenant.plan, billingOf(tenant), settings.prices, periodDueFor(billingOf(tenant), next.y, next.m)) },
     unpaid,
   };
 }
@@ -650,8 +656,12 @@ export async function updateTenantBilling(tenantId: string, raw: Record<string, 
   let founderStart: Date | null = null;
   if (founder) {
     if (tenant.plan !== FOUNDER_PLAN) throw new ServiceError(400, "El programa de fundadores es solo para el plan Premium");
-    founderStart = typeof raw.founderStart === "string" ? fromInputMonth(raw.founderStart) : null;
-    if (!founderStart) throw new ServiceError(400, "Elegí el primer mes del programa");
+    // Fecha exacta (AAAA-MM-DD): los meses del programa se cuentan desde ese día. AAAA-MM queda por
+    // compatibilidad (= el día 1 de ese mes).
+    founderStart = typeof raw.founderStart === "string"
+      ? (/^\d{4}-\d{2}-\d{2}/.test(raw.founderStart) ? parseDay(raw.founderStart, "Inicio del programa") : fromInputMonth(raw.founderStart))
+      : null;
+    if (!founderStart) throw new ServiceError(400, "Elegí el día en que empezó el programa");
     if (!wasFounder) {
       const used = await Tenant.countDocuments({ "billing.founderStart": { $ne: null } });
       if (used >= FOUNDER_SLOTS) throw new ServiceError(409, `Ya se usaron los ${FOUNDER_SLOTS} cupos del programa de fundadores`);
@@ -663,6 +673,11 @@ export async function updateTenantBilling(tenantId: string, raw: Record<string, 
   const previousFreeUntil = tenant.billing?.freeUntil ? new Date(tenant.billing.freeUntil).getTime() : null;
   const previousFounderStart = tenant.billing?.founderStart ? new Date(tenant.billing.founderStart).getTime() : null;
   const manualDiscount = founder ? "none" : discountType;
+  // Inicio del servicio: fija el día de cobro. Si no lo mandan, queda el que tenía; un fundador sin
+  // fecha propia cobra desde el día en que empezó el programa.
+  const billingStart = "billingStart" in raw
+    ? parseDay(raw.billingStart, "Inicio del servicio")
+    : (tenant.billing?.billingStart ? new Date(tenant.billing.billingStart) : null);
   const billing = {
     discountType: manualDiscount,
     discountValue: manualDiscount === "none" ? 0 : discountValue,
@@ -672,6 +687,7 @@ export async function updateTenantBilling(tenantId: string, raw: Record<string, 
     freeUntil,
     freeReason: free ? text(raw.freeReason, 60, "Motivo") : "",
     founderStart,
+    billingStart: billingStart ?? founderStart,
     // Si cambia la fecha de fin (o el programa), el aviso de "termina pronto" vuelve a salir.
     freeEndNoticeAt: (freeUntil?.getTime() ?? null) === previousFreeUntil && (founderStart?.getTime() ?? null) === previousFounderStart
       ? tenant.billing?.freeEndNoticeAt ?? null
@@ -702,17 +718,22 @@ export async function repriceOpenInvoices(
   }).lean() as unknown as PaymentLean[];
   let recalculated = 0;
   for (const inv of open) {
-    const price = priceFor(tenant.plan, billingOf(tenant), settings.prices, periodDueDate(inv.periodYear, inv.periodMonth, BILLING_DUE_DAY));
+    const periodDue = periodDueFor(billingOf(tenant), inv.periodYear, inv.periodMonth);
+    const price = priceFor(tenant.plan, billingOf(tenant), settings.prices, periodDue);
     const status = isCourtesy(price) ? "cortesia" : inv.status === "cortesia" ? "pending" : inv.status;
+    // Si cambió el día de cobro, la factura sin pagar se mueve a su nuevo vencimiento (nunca al pasado).
+    const today = startOfCrDay(now);
+    const dueDate = periodDue.getTime() >= today.getTime() ? periodDue : new Date(inv.dueDate);
     if (
-      inv.plan === tenant.plan && price.amount === inv.amount && status === inv.status
+      new Date(inv.dueDate).getTime() === dueDate.getTime()
+      && inv.plan === tenant.plan && price.amount === inv.amount && status === inv.status
       && price.listAmount === (inv.listAmount ?? inv.amount) && price.discountLabel === (inv.discountLabel ?? "")
     ) continue;
     // Condicionado al estado leído: si justo se pagó o se anuló, no se toca.
     const r = await Payment.updateOne({ _id: inv._id, status: inv.status }, {
       $set: {
         plan: tenant.plan, amount: price.amount, listAmount: price.listAmount,
-        discountAmount: price.discountAmount, discountLabel: price.discountLabel, status,
+        discountAmount: price.discountAmount, discountLabel: price.discountLabel, status, dueDate,
       },
     });
     recalculated += r.modifiedCount;
@@ -752,9 +773,8 @@ export async function ownerBillingView(tenantId: string, now = new Date()) {
   ]);
   if (!tenant) throw new ServiceError(404, "Negocio no encontrado");
 
-  const { y, m } = crDay(now);
-  const next = nextPeriod(y, m);
-  const nextDue = periodDueDate(next.y, next.m, BILLING_DUE_DAY);
+  const next = upcomingPeriodFor(billingOf(tenant), now);
+  const nextDue = next.due;
   const b = resolveBilling(tenant.plan, billingOf(tenant), nextDue);
   const price = priceFor(tenant.plan, b, settings.prices, nextDue);
 
@@ -787,12 +807,12 @@ export async function ownerBillingView(tenantId: string, now = new Date()) {
     }
   }
 
-  // Si la mensualidad del mes que viene ya está pagada (pagó antes del día 1), el próximo cobro es
+  // Si la mensualidad que viene ya está pagada (pagó antes de su día de cobro), el próximo cobro es
   // el del mes siguiente.
   let upcomingDue = nextDue;
   if (!invoice && await Payment.exists({ tenantId: tenant._id, periodYear: next.y, periodMonth: next.m, status: "paid" })) {
     const after = nextPeriod(next.y, next.m);
-    upcomingDue = periodDueDate(after.y, after.m, BILLING_DUE_DAY);
+    upcomingDue = periodDueFor(billingOf(tenant), after.y, after.m);
   }
 
   const pay = settings.payment;
@@ -836,9 +856,8 @@ export async function moneySummary(y: number, m: number) {
   const courtesy = invoices.filter((p) => p.status === "cortesia");
   const charged = invoices.filter((p) => p.status !== "cortesia");
   const withInvoice = new Set(invoices.map((p) => String(p.tenantId)));
-  const due = periodDueDate(y, m, BILLING_DUE_DAY);
   const missing = activeTenants.filter((t) => !withInvoice.has(String(t._id)))
-    .map((t) => priceFor(t.plan, billingOf(t), settings.prices, due));
+    .map((t) => priceFor(t.plan, billingOf(t), settings.prices, periodDueFor(billingOf(t), y, m)));
 
   const year = yearRows[0] ?? { list: 0, discounts: 0, courtesies: 0, paid: 0 };
   return {

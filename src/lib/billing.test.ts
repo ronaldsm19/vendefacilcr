@@ -5,7 +5,11 @@ import {
   DEFAULT_TENANT_BILLING,
   crMidnight,
   founderSchedule,
+  founderStageDates,
+  formatCrDate,
   periodDueDate,
+  periodDueFor,
+  upcomingPeriodFor,
   priceFor,
   resolveBilling,
   type TenantBilling,
@@ -52,6 +56,32 @@ eq('calendario que cruza de año', founderSchedule(nov.founderStart!), {
   free: 'noviembre 2026', halfFrom: 'diciembre 2026', halfTo: 'febrero 2027', foreverFrom: 'marzo 2027',
 });
 eq('marzo ya va al 20%', pay(2027, 3, 'premium', nov), 19900);
+
+// Cobro por fecha de ingreso (caso Quesos Canaán): entró el 14/11/2026 como fundador.
+const canaan: TenantBilling = { ...DEFAULT_TENANT_BILLING, founderStart: crMidnight(2026, 11, 14), billingStart: crMidnight(2026, 11, 14) };
+const dueC = (y: number, m: number) => periodDueFor(canaan, y, m);
+const payC = (y: number, m: number) => priceFor('premium', canaan, prices, dueC(y, m)).amount;
+eq('Canaán: le vence cada 14', formatCrDate(dueC(2026, 12)), formatCrDate(crMidnight(2026, 12, 14)));
+eq('Canaán: noviembre (14/11 al 13/12) sin costo', payC(2026, 11), 0);
+eq('Canaán: diciembre (desde el 14/12) al 50%', payC(2026, 12), 12500);
+eq('Canaán: febrero al 50%', payC(2027, 2), 12500);
+eq('Canaán: marzo (desde el 14/3) al 20%', payC(2027, 3), 19900);
+eq('Canaán: el 13/12 todavía es su mes gratis', priceFor('premium', canaan, prices, crMidnight(2026, 12, 13)).amount, 0);
+eq('Canaán: etapas con fechas', founderStageDates(canaan.founderStart!), {
+  freeFrom: formatCrDate(crMidnight(2026, 11, 14)), freeTo: formatCrDate(crMidnight(2026, 12, 13)),
+  halfFrom: formatCrDate(crMidnight(2026, 12, 14)), halfTo: formatCrDate(crMidnight(2027, 3, 13)),
+  foreverFrom: formatCrDate(crMidnight(2027, 3, 14)),
+});
+eq('Canaán: el mes gratis termina el 13/12', fmt(resolveBilling('premium', canaan, dueC(2026, 11)).freeUntil), crMidnight(2026, 12, 13).toISOString());
+eq('Canaán: el 9/12 su próximo cobro es el 14/12', formatCrDate(upcomingPeriodFor(canaan, crMidnight(2026, 12, 9)).due), formatCrDate(crMidnight(2026, 12, 14)));
+eq('Canaán: el 15/12 su próximo cobro es el 14/1', formatCrDate(upcomingPeriodFor(canaan, crMidnight(2026, 12, 15)).due), formatCrDate(crMidnight(2027, 1, 14)));
+
+// Sin fecha de ingreso todo sigue igual: vence el 1.
+eq('sin fecha vence el 1', formatCrDate(periodDueFor(DEFAULT_TENANT_BILLING, 2027, 1)), formatCrDate(crMidnight(2027, 1, 1)));
+// Entró un 31: en febrero vence el 28 y en marzo el 31.
+const d31: TenantBilling = { ...DEFAULT_TENANT_BILLING, billingStart: crMidnight(2026, 1, 31) };
+eq('entró el 31: febrero vence el 28', formatCrDate(periodDueFor(d31, 2027, 2)), formatCrDate(crMidnight(2027, 2, 28)));
+eq('entró el 31: marzo vence el 31', formatCrDate(periodDueFor(d31, 2027, 3)), formatCrDate(crMidnight(2027, 3, 31)));
 
 console.log(failed ? `\n${failed} prueba(s) fallaron` : '\nTodo bien');
 process.exit(failed ? 1 : 0);

@@ -7,10 +7,9 @@ import { Payment } from "@/models/Payment";
 import { TenantRequest } from "@/models/TenantRequest";
 import { ErrorEvent } from "@/models/ErrorEvent";
 import { AccessLog } from "@/models/AccessLog";
-import { BILLING_DUE_DAY } from "@/models/BillingSettings";
 import { getBillingSettings, moneySummary } from "@/server/services/billing";
 import {
-  PLAN_LABELS, billingOf, priceFor, crDay, nextPeriod, periodDueDate, periodLabel, formatCrDate, formatCRC, daysBetween,
+  PLAN_LABELS, billingOf, priceFor, crDay, upcomingPeriodFor, periodLabel, formatCrDate, formatCRC, daysBetween,
   type PlanKey, type TenantBilling,
 } from "@/lib/billing";
 
@@ -63,7 +62,6 @@ export async function GET(request: NextRequest) {
   await connectToDatabase();
   const now = new Date();
   const { y, m } = crDay(now);
-  const next = nextPeriod(y, m);
 
   // moneySummary vuelve a leer la configuración: espera a la primera lectura para que, en una base
   // recién creada, no intenten crearla las dos a la vez. Lo demás corre en paralelo.
@@ -102,8 +100,6 @@ export async function GET(request: NextRequest) {
   }
   const lastLoginOf = new Map(lastLogins.map((r) => [String(r._id), r.lastAt]));
 
-  const monthDue = periodDueDate(y, m, BILLING_DUE_DAY);
-  const nextMonthDue = formatCrDate(periodDueDate(next.y, next.m, BILLING_DUE_DAY));
 
   const todayLate: Ranked[] = [];
   const todayDueSoon: Ranked[] = [];
@@ -112,7 +108,9 @@ export async function GET(request: NextRequest) {
   const rows = tenants.map((t) => {
     const id = String(t._id);
     const href = `/superadmin/tenants/${id}`;
-    const price = priceFor(t.plan, billingOf(t), settings.prices, monthDue);
+    // Cada negocio vence en su día de cobro (el de su inicio del servicio, o el 1).
+    const upcoming = upcomingPeriodFor(billingOf(t), now);
+    const price = priceFor(t.plan, billingOf(t), settings.prices, upcoming.due);
     // Igual que el cobro automático: un descuento que deja la mensualidad en ₡0 también es sin costo.
     const free = price.free || price.amount === 0;
 
@@ -172,7 +170,7 @@ export async function GET(request: NextRequest) {
         free,
         nextDue: billingState === "suspendido" || billingState === "gratis" ? null
           : open.length ? formatCrDate(open[0].dueDate)
-          : nextMonthDue,
+          : formatCrDate(upcoming.due),
         lastAccessAt: lastLogin ? new Date(lastLogin).toISOString() : null,
       },
     };
