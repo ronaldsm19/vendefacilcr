@@ -45,7 +45,7 @@ export const PLAN_CARDS: PlanCard[] = [
       "Punto de venta: efectivo, SINPE, tarjeta o pago mixto",
       "Tiquete impreso y cierre de caja con conteo",
       "Salón con mesas y reservas",
-      "Gastos: una foto de la factura y se llena sola",
+      "Gastos, con la foto de cada factura",
       "Costo y ganancia de cada receta",
       "Finanzas: ingresos, gastos, ganancia y margen",
     ],
@@ -105,7 +105,7 @@ export const PLAN_MATRIX: PlanMatrixGroup[] = [
       { que: "Lo vendido hoy y en el mes", planes: [true, true, true] },
       { que: "Existencias de productos", planes: [true, true, true] },
       { que: "Cierre de caja con conteo", planes: [false, true, true] },
-      { que: "Gastos con lectura de la factura", planes: [false, true, true] },
+      { que: "Gastos con foto de la factura", planes: [false, true, true] },
       { que: "Ingredientes, recetas y costo por plato", planes: [false, true, true] },
       { que: "Finanzas: ganancia y margen", planes: [false, true, true] },
     ],
@@ -121,7 +121,6 @@ export const PLAN_MATRIX: PlanMatrixGroup[] = [
   {
     grupo: "Acompañamiento",
     filas: [
-      { que: "Configuración inicial y capacitación", planes: [true, true, true] },
       { que: "Soporte por WhatsApp", planes: [true, true, true] },
     ],
   },

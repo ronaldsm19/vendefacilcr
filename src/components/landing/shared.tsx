@@ -5,7 +5,7 @@ import { EnneaMark } from "@/components/brand/EnneaMark";
 
 export { waLink };
 
-export const WA_DEMO = waLink("Hola, quiero ver una demostración de Ennea para mi negocio.");
+export const WA_DEMO = waLink("Hola, quiero ver una demostración de Ennea para mi cafetería.");
 
 /** 50661266865 → "+506 6126-6865" */
 export function waDisplayNumber(): string {

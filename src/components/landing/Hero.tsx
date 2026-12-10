@@ -1,22 +1,11 @@
 import { ArrowRight } from "lucide-react";
 import { DemoButton } from "./shared";
 
-type Mesa = { n: number; estado: "libre" | "ocupada" | "limpiar" | "reservada"; texto: string; nueva?: boolean };
-
-// Un viernes a las 7:42 p. m.: los mismos cuatro estados que maneja el salón.
-const MESAS: Mesa[] = [
-  { n: 1, estado: "ocupada", texto: "48 min" },
-  { n: 2, estado: "libre", texto: "Libre" },
-  { n: 3, estado: "ocupada", texto: "12 min" },
-  { n: 4, estado: "ocupada", texto: "Recién pidió", nueva: true },
-  { n: 5, estado: "limpiar", texto: "Por limpiar" },
-  { n: 6, estado: "libre", texto: "Libre" },
-  { n: 7, estado: "ocupada", texto: "1 h 05" },
-  { n: 8, estado: "reservada", texto: "Reserva 8:00" },
-  { n: 9, estado: "libre", texto: "Libre" },
-  { n: 10, estado: "ocupada", texto: "25 min" },
-  { n: 11, estado: "libre", texto: "Libre" },
-  { n: 12, estado: "ocupada", texto: "36 min" },
+// Lo que ve el dueño al cerrar el día: cuánto quedó, qué se vendió y si la caja cuadró.
+const MAS_VENDIDO = [
+  { nombre: "Capuchino", cantidad: 42 },
+  { nombre: "Latte", cantidad: 31 },
+  { nombre: "Queque de zanahoria", cantidad: 18 },
 ];
 
 function Escena() {
@@ -26,44 +15,48 @@ function Escena() {
         <div className="lp-ui">
           <div className="lp-ui-bar">
             <div>
-              <div className="lp-ui-title">Salón</div>
-              <div className="lp-ui-sub">Viernes · 7:42 p. m.</div>
+              <div className="lp-ui-title">Hoy</div>
+              <div className="lp-ui-sub">Sábado · al cierre</div>
             </div>
           </div>
-          <div className="lp-ui-body">
-            <div className="flex flex-wrap gap-1.5" style={{ marginBottom: 10 }}>
-              <span className="lp-chip lp-chip-blue">6 ocupadas</span>
-              <span className="lp-chip lp-chip-warn">1 por limpiar</span>
-              <span className="lp-chip">1 reservada</span>
+          <div className="lp-ui-body lp-hero-today">
+            <div className="lp-stats">
+              <div><div className="lp-ui-label">Ingresos</div><div className="lp-ui-value">₡384&nbsp;500</div></div>
+              <div><div className="lp-ui-label">Gastos</div><div className="lp-ui-value">₡269&nbsp;100</div></div>
+              <div><div className="lp-ui-label">Ganancia de hoy</div><div className="lp-ui-value lp-ok-text">₡115&nbsp;400</div></div>
+              <div><div className="lp-ui-label">Margen</div><div className="lp-ui-value">30%</div></div>
             </div>
-            <div className="lp-tables">
-              {MESAS.map((m) => (
-                <div key={m.n} className="lp-table" data-state={m.estado} data-new={m.nueva ? "" : undefined}>
-                  <b>Mesa {m.n}</b>
-                  <span>{m.texto}</span>
-                </div>
-              ))}
+            <div className="lp-top">
+              <div className="lp-ui-label">Lo más vendido hoy</div>
+              <ol>
+                {MAS_VENDIDO.map((p) => (
+                  <li key={p.nombre}><span>{p.nombre}</span><b>{p.cantidad}</b></li>
+                ))}
+              </ol>
             </div>
           </div>
         </div>
       </div>
 
       <div className="lp-today lp-ui">
-        <div className="lp-ui-label">Ingresos de hoy</div>
-        <div className="lp-ui-value">₡384&nbsp;500</div>
-        <div className="lp-ui-sub" style={{ marginTop: 6 }}>Este mes: <b className="lp-ok-text">₡4&nbsp;120&nbsp;000</b></div>
+        <div className="lp-ui-label">Cierre de caja</div>
+        <dl className="lp-count">
+          <div><dt>Contado</dt><dd>₡142&nbsp;500</dd></div>
+          <div><dt>Se esperaban</dt><dd>₡144&nbsp;500</dd></div>
+        </dl>
+        <span className="lp-chip lp-chip-danger">Faltan ₡2&nbsp;000 en efectivo</span>
       </div>
 
       <div className="lp-ticket-wrap">
         <div className="lp-ticket">
-          <div className="lp-ticket-head"><span>COCINA</span><span>#128</span></div>
+          <div className="lp-ticket-head"><span>BEBIDAS</span><span>#128</span></div>
           <div>Mesa 4 · Luis</div>
-          <div>Vie 7:41 p. m.</div>
+          <div>Sáb 9:41 a. m.</div>
           <hr />
           <ul>
-            <li><span>2</span><span>Casado con pollo</span><span className="lp-ticket-note">sin ensalada</span></li>
-            <li><span>1</span><span>Olla de carne</span></li>
-            <li><span>1</span><span>Chifrijo</span></li>
+            <li><span>2</span><span>Capuchino</span><span className="lp-ticket-note">uno con leche de almendra</span></li>
+            <li><span>1</span><span>Latte</span></li>
+            <li><span>1</span><span>Chocolate caliente</span></li>
           </ul>
         </div>
       </div>
@@ -76,13 +69,14 @@ export default function Hero() {
     <section id="inicio" className="lp-hero">
       <div className="lp-wrap lp-hero-grid">
         <div className="lp-hero-copy">
-          <span className="lp-eyebrow">Para restaurantes, sodas y cafeterías de Costa Rica</span>
+          <span className="lp-eyebrow">Para dueños de cafeterías en Costa Rica</span>
           <h1 className="lp-h1">
-            Que tu restaurante llegue a la <span className="lp-mark-word">meta del mes</span>.
+            Sabé cuánto ganás <span className="lp-mark-word">cada día</span>.
           </h1>
           <p className="lp-lead">
-            Ennea ordena las comandas, la caja, el inventario y los gastos en un solo lugar. Cada noche sabés
-            cuánto vendiste, cuánto llevás en el mes y cuánto te está quedando.
+            Desde la primera noche cerrás caja sabiendo cuánto faltó y dónde. A los 30 días tenés la ganancia del
+            mes en pantalla: sin cuadernos, sin Excel y sin tener que estar en el local todo el día. Ennea junta
+            las comandas, la caja, el inventario y los gastos de tu cafetería en un solo sistema.
           </p>
           <div className="lp-hero-actions">
             <DemoButton />

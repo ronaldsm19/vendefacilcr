@@ -1,14 +1,14 @@
-import { Camera, Check, HandCoins, Link2, Scale, TrendingUp } from "lucide-react";
+import { Camera, Check, GraduationCap, HandCoins, Link2, MessageCircle, PlayCircle, Scale, Sparkles, TrendingUp } from "lucide-react";
 import ServiceTour from "./ServiceTour";
-import GoalCalculator from "./GoalCalculator";
+import LeakCalculator from "./LeakCalculator";
 
 // ── El problema ────────────────────────────────────────────────────────────────
 
 const CADENA = [
-  { titulo: "La orden va en un papel", texto: "Llega tarde a cocina, o llega sin el «sin cebolla»." },
-  { titulo: "Se cobra de memoria", texto: "Un fresco que nadie anotó, una cuenta mal sumada." },
+  { titulo: "El pedido va en un papel o de memoria", texto: "Llega tarde a la barra, o llega sin el «con leche de almendra»." },
+  { titulo: "En hora pico se cobra con prisa", texto: "Un café que nadie anotó, una cuenta mal sumada." },
   { titulo: "La caja no cuadra al cierre", texto: "Y no hay forma de saber si faltó un billete o sobró un vuelto." },
-  { titulo: "Las facturas quedan en una gaveta", texto: "Lo que se le pagó a los proveedores nunca se termina de sumar." },
+  { titulo: "Cada cosa vive en un lugar distinto", texto: "El inventario en un cuaderno, los gastos en un Excel y las ventas en otro programa." },
   { titulo: "Llega fin de mes y no hay un número", texto: "No se sabe si se ganó, cuánto, ni qué cambiar el mes que viene." },
 ];
 
@@ -17,10 +17,10 @@ export function Problem() {
     <section className="lp-section" aria-labelledby="lp-problema">
       <div className="lp-wrap lp-split">
         <div className="lp-split-sticky" data-reveal>
-          <span className="lp-eyebrow">Por qué cuesta llegar</span>
+          <span className="lp-eyebrow">Por qué no se ve la plata</span>
           <h2 id="lp-problema" className="lp-h2">Vender mucho no siempre es ganar bien.</h2>
           <p className="lp-lead">
-            Un restaurante puede tener las mesas llenas y cerrar el mes sin saber adónde se fue la plata. Casi nunca
+            Una cafetería puede tener fila toda la mañana y cerrar el mes sin saber adónde se fue la plata. Casi nunca
             es una sola cosa. Es una cadena de cosas chicas que nadie alcanza a anotar.
           </p>
         </div>
@@ -52,8 +52,8 @@ export function Service() {
     <section id="como-funciona" className="lp-section lp-section--blue" aria-labelledby="lp-servicio">
       <div className="lp-wrap">
         <div className="lp-head" data-reveal>
-          <span className="lp-eyebrow">En el salón, la cocina y la caja</span>
-          <h2 id="lp-servicio" className="lp-h2">Un día de servicio, de la primera mesa al cierre.</h2>
+          <span className="lp-eyebrow">En el salón, la barra y la caja</span>
+          <h2 id="lp-servicio" className="lp-h2">Un día en tu cafetería, del primer café al cierre.</h2>
           <p className="lp-lead">Así se ve un turno cuando cada orden, cada cobro y cada colón quedan en el mismo lugar.</p>
         </div>
         <div data-reveal>
@@ -81,13 +81,13 @@ const PUNTOS = [
   },
   {
     icon: Camera,
-    titulo: "Gastos sin digitar",
-    texto: "Le tomás una foto a la factura del proveedor y el sistema llena el proveedor, la fecha y los montos.",
+    titulo: "Cada gasto, con su factura",
+    texto: "Anotás lo que le pagaste a cada proveedor y guardás la foto de la factura. Todo suma solo en los números del mes.",
   },
   {
     icon: Scale,
-    titulo: "Cuánto te deja cada plato",
-    texto: "Con tus recetas y el precio de los ingredientes ves el costo y la ganancia de cada unidad.",
+    titulo: "Cuánto te deja cada taza",
+    texto: "Con tus recetas y el precio de los ingredientes ves el costo y la ganancia de cada capuchino, cada queque y cada sándwich.",
   },
   {
     icon: HandCoins,
@@ -132,7 +132,7 @@ function Finanzas() {
       <div className="lp-card lp-ui" style={{ marginTop: 16 }}>
         <div className="lp-ui-body" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 14 }}>
           <div style={{ minWidth: 0 }}>
-            <span className="lp-chip lp-chip-ok"><Check aria-hidden="true" />Leída de la foto</span>
+            <span className="lp-chip lp-chip-ok"><Check aria-hidden="true" />Con foto de la factura</span>
             <div style={{ marginTop: 8, fontWeight: 600 }}>Distribuidora La Central</div>
             <div className="lp-ui-sub">12 de noviembre · Materia prima</div>
           </div>
@@ -145,14 +145,14 @@ function Finanzas() {
 
 export function Numbers() {
   return (
-    <section id="numeros" className="lp-section" aria-labelledby="lp-numeros">
+    <section id="numeros" className="lp-section lp-section--warm" aria-labelledby="lp-numeros">
       <div className="lp-wrap lp-split lp-split--wide">
         <div data-reveal>
           <span className="lp-eyebrow">En tus números</span>
           <h2 id="lp-numeros" className="lp-h2">Sabé cómo va el mes antes de que termine.</h2>
           <p className="lp-lead">
-            La meta no se cumple el día 30. Se cumple revisando los números cada semana, cuando todavía hay tiempo de
-            corregir.
+            El mes no se arregla el día 30. Se arregla revisando los números cada semana, cuando todavía hay tiempo
+            de corregir.
           </p>
           <ul className="lp-points">
             {PUNTOS.map((p) => (
@@ -174,22 +174,22 @@ export function Numbers() {
   );
 }
 
-// ── La meta, por día ───────────────────────────────────────────────────────────
+// ── Lo que cuesta no saber ─────────────────────────────────────────────────────
 
-export function Goal() {
+export function Leaks({ premiumPrice }: { premiumPrice: number }) {
   return (
-    <section className="lp-section lp-section--navy" aria-labelledby="lp-meta-titulo">
+    <section className="lp-section lp-section--navy" aria-labelledby="lp-fugas">
       <div className="lp-wrap">
         <div className="lp-head" data-reveal>
-          <span className="lp-eyebrow">Tu meta, en números de todos los días</span>
-          <h2 id="lp-meta-titulo" className="lp-h2">Ponele número a tu meta del mes.</h2>
+          <span className="lp-eyebrow">Lo que cuesta no saber</span>
+          <h2 id="lp-fugas" className="lp-h2">¿Cuánto se te está yendo sin darte cuenta?</h2>
           <p className="lp-lead">
-            Una meta mensual se ve lejos. Partida por día se vuelve algo que podés revisar cada noche al cerrar caja.
-            Mové los valores y hacé la cuenta con tu negocio.
+            Un faltante chiquito o un café que nadie anotó no se notan en un día. En un mes sí. Mové los valores y
+            hacé la cuenta con tu cafetería.
           </p>
         </div>
         <div data-reveal>
-          <GoalCalculator />
+          <LeakCalculator premiumPrice={premiumPrice} />
         </div>
       </div>
     </section>
@@ -199,11 +199,15 @@ export function Goal() {
 // ── Antes y después ────────────────────────────────────────────────────────────
 
 const CAMBIOS = [
-  { que: "La orden", antes: "Un papel que va y viene de la cocina.", despues: "Sale impresa en cocina y en barra, con las notas del cliente." },
+  { que: "Las herramientas", antes: "Un cuaderno, un Excel y un programa aparte para cobrar.", despues: "Un solo sistema para toda la operación." },
+  { que: "La orden", antes: "Un papel que va y viene de la barra.", despues: "Sale impresa en la barra y en cocina, con las notas del cliente." },
   { que: "La cuenta", antes: "Sumada a mano, con lo que el mesero se acordó.", despues: "Sale de lo que se pidió, con servicio e impuesto." },
   { que: "La caja", antes: "Se cuenta al final y «más o menos da».", despues: "Lo contado contra lo vendido, con la diferencia a la vista." },
-  { que: "Los gastos", antes: "Facturas guardadas para cuando haya tiempo.", despues: "Una foto por factura y queda registrada." },
+  { que: "Los gastos", antes: "Facturas guardadas para cuando haya tiempo.", despues: "Cada factura anotada el mismo día, con su foto." },
   { que: "El inventario", antes: "Te das cuenta cuando ya se acabó.", despues: "Las existencias bajan con cada venta." },
+  { que: "Lo que se anula", antes: "Nadie sabe quién quitó qué de una cuenta.", despues: "Cada anulación queda con nombre, hora y motivo." },
+  { que: "Lo que más deja", antes: "A puro ojo.", despues: "Ves qué productos dejan más plata y cuánto te deja cada taza." },
+  { que: "Vos", antes: "Tenés que estar en el local para saber cómo va el día.", despues: "Ves las ventas del día desde el celular, estés donde estés." },
   { que: "Fin de mes", antes: "Una sensación.", despues: "Un número: cuánto entró, cuánto salió y cuánto quedó." },
 ];
 
@@ -237,7 +241,7 @@ export function Compare() {
 
 const PRIMER_MES = [
   { dia: "Día 1", texto: "Abrís caja con tu menú y tus precios ya cargados." },
-  { dia: "Día 3", texto: "Las órdenes ya salen impresas en cocina." },
+  { dia: "Día 3", texto: "Las órdenes ya salen impresas en la barra y en cocina." },
   { dia: "Día 7", texto: "Primera semana: ves cuánto entró y qué se vendió más." },
   { dia: "Día 15", texto: "A mitad de mes sabés cuánto llevás y cuánto falta." },
   { dia: "Día 30", texto: "Cerrás el mes con la ganancia en pantalla." },
@@ -249,17 +253,22 @@ export function Start() {
       <div className="lp-wrap">
         <div className="lp-head" data-reveal>
           <span className="lp-eyebrow">Para empezar</span>
-          <h2 id="lp-empezar" className="lp-h2">Empezás esta semana, con tu menú ya cargado.</h2>
-          <p className="lp-lead">No tenés que instalar nada ni aprender un sistema por tu cuenta. Lo dejamos listo con vos.</p>
+          <h2 id="lp-empezar" className="lp-h2">Empezás esta semana, sin instalar nada.</h2>
+          <p className="lp-lead">
+            Subís tu menú desde un Excel, capacitamos a tu equipo y abrís caja. Y si no tenés tiempo, lo cargamos por vos.
+          </p>
         </div>
         <ol className="lp-steps" data-reveal>
           <li>
             <h3 className="lp-h3">Nos escribís por WhatsApp</h3>
-            <p>Nos contás cómo trabaja tu negocio y te mostramos el sistema funcionando, con ejemplos parecidos al tuyo.</p>
+            <p>Nos contás cómo trabaja tu cafetería y te mostramos el sistema funcionando, con un menú parecido al tuyo.</p>
           </li>
           <li>
-            <h3 className="lp-h3">Lo dejamos configurado</h3>
-            <p>Cargamos tus productos y tus precios, y dejamos listo lo que incluya tu plan: la caja, las mesas, la impresión.</p>
+            <h3 className="lp-h3">Subís tu menú desde un Excel</h3>
+            <p>
+              Descargás la plantilla, la llenás con tus productos y precios, y el sistema te avisa si algo quedó mal antes
+              de cargarlo. ¿Preferís que lo hagamos nosotros? También se puede.
+            </p>
           </li>
           <li>
             <h3 className="lp-h3">Capacitamos a tu equipo</h3>
@@ -273,6 +282,61 @@ export function Start() {
               <li key={m.dia}><b>{m.dia}</b><span>{m.texto}</span></li>
             ))}
           </ol>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// ── Acompañamiento ─────────────────────────────────────────────────────────────
+
+const APOYO = [
+  {
+    icon: GraduationCap,
+    titulo: "Capacitación para tu equipo",
+    texto: "En una sesión corta cada quien aprende lo suyo: quien atiende las mesas, quien cobra y vos.",
+  },
+  {
+    icon: PlayCircle,
+    titulo: "Videos de ayuda dentro del sistema",
+    texto: "Más de 50 videos cortos, paso a paso, para cuando entra alguien nuevo o se te olvida cómo se hace algo.",
+  },
+  {
+    icon: MessageCircle,
+    titulo: "Soporte por WhatsApp",
+    texto: "Nos escribís y te responde una persona que conoce el sistema y cómo trabaja tu cafetería.",
+  },
+  {
+    icon: Sparkles,
+    titulo: "Novedades todos los meses",
+    texto: "Ennea sigue mejorando con lo que aprendemos de las cafeterías que lo usan. Lo nuevo te llega solo, sin instalar nada.",
+  },
+];
+
+export function Support() {
+  return (
+    <section className="lp-section" aria-labelledby="lp-apoyo">
+      <div className="lp-wrap lp-split">
+        <div className="lp-split-sticky" data-reveal>
+          <span className="lp-eyebrow">Acompañamiento</span>
+          <h2 id="lp-apoyo" className="lp-h2">No es un programa que te entregan y ya.</h2>
+          <p className="lp-lead">
+            Un sistema nuevo solo sirve si tu equipo lo usa. Por eso te acompañamos desde el primer día y
+            seguimos ahí cuando hay una duda.
+          </p>
+        </div>
+        <div data-reveal>
+          <ul className="lp-points" style={{ marginTop: 0 }}>
+            {APOYO.map((p) => (
+              <li key={p.titulo}>
+                <p.icon aria-hidden="true" />
+                <div>
+                  <strong>{p.titulo}</strong>
+                  <p>{p.texto}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
     </section>

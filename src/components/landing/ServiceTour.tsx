@@ -11,7 +11,7 @@ function Apertura() {
       <div className="lp-ui-bar">
         <div>
           <div className="lp-ui-title">Caja</div>
-          <div className="lp-ui-sub">Viernes 14 de noviembre</div>
+          <div className="lp-ui-sub">Sábado 14 de noviembre</div>
         </div>
         <span className="lp-chip lp-chip-ok"><Check aria-hidden="true" />Abierta</span>
       </div>
@@ -19,7 +19,7 @@ function Apertura() {
         <div className="lp-ui-label">Fondo con el que arranca el día</div>
         <div className="lp-ui-value">₡40&nbsp;000</div>
         <ul className="lp-ui-rows" style={{ marginTop: 12 }}>
-          <li><span className="lp-muted">Abierta desde</span><b>10:02 a. m.</b></li>
+          <li><span className="lp-muted">Abierta desde</span><b>6:45 a. m.</b></li>
           <li><span className="lp-muted">Retiro para proveedor</span><b className="lp-num">−₡15&nbsp;000</b></li>
           <li><span className="lp-muted">Ventas en efectivo</span><b className="lp-num lp-ok-text">₡146&nbsp;400</b></li>
         </ul>
@@ -30,10 +30,10 @@ function Apertura() {
 
 function Orden() {
   const items = [
-    { q: 2, n: "Casado con pollo", nota: "sin ensalada" },
-    { q: 1, n: "Olla de carne" },
-    { q: 1, n: "Chifrijo" },
-    { q: 3, n: "Fresco de cas" },
+    { q: 2, n: "Capuchino", nota: "uno con leche de almendra" },
+    { q: 1, n: "Latte" },
+    { q: 2, n: "Queque de zanahoria" },
+    { q: 1, n: "Sándwich de jamón y queso", nota: "sin tomate" },
   ];
   return (
     <div className="lp-phone lp-ui">
@@ -55,7 +55,7 @@ function Orden() {
             </li>
           ))}
         </ul>
-        <div className="lp-ui-btn" style={{ marginTop: 12 }}><Send aria-hidden="true" />Enviar a cocina</div>
+        <div className="lp-ui-btn" style={{ marginTop: 12 }}><Send aria-hidden="true" />Enviar a barra y cocina</div>
       </div>
     </div>
   );
@@ -70,9 +70,8 @@ function Tiquetes() {
           <div>Mesa 4 · Luis</div>
           <hr />
           <ul>
-            <li><span>2</span><span>Casado con pollo</span><span className="lp-ticket-note">sin ensalada</span></li>
-            <li><span>1</span><span>Olla de carne</span></li>
-            <li><span>1</span><span>Chifrijo</span></li>
+            <li><span>2</span><span>Queque de zanahoria</span></li>
+            <li><span>1</span><span>Sándwich de jamón y queso</span><span className="lp-ticket-note">sin tomate</span></li>
           </ul>
         </div>
         <div className="lp-ticket lp-ticket--flat">
@@ -80,7 +79,8 @@ function Tiquetes() {
           <div>Mesa 4 · Luis</div>
           <hr />
           <ul>
-            <li><span>3</span><span>Fresco de cas</span><span className="lp-ticket-note">uno sin hielo</span></li>
+            <li><span>2</span><span>Capuchino</span><span className="lp-ticket-note">uno con leche de almendra</span></li>
+            <li><span>1</span><span>Latte</span></li>
           </ul>
         </div>
       </div>
@@ -125,7 +125,7 @@ function Cierre() {
       <div className="lp-ui-bar">
         <div>
           <div className="lp-ui-title">Cierre de caja</div>
-          <div className="lp-ui-sub">Viernes · 10:48 p. m.</div>
+          <div className="lp-ui-sub">Sábado · 6:12 p. m.</div>
         </div>
         <span className="lp-chip lp-chip-ok"><Check aria-hidden="true" />Cuadra</span>
       </div>
@@ -151,14 +151,14 @@ const PASOS: { titulo: string; texto: string; plan: string; vista: ReactNode }[]
     vista: <Apertura />,
   },
   {
-    titulo: "El mesero toma la orden en la mesa",
-    texto: "Desde el celular elige la mesa, marca los platos y escribe lo que pidió el cliente. Nadie tiene que correr a la cocina con un papel.",
+    titulo: "La orden se toma en la mesa",
+    texto: "Desde el celular, tu mesero elige la mesa, marca las bebidas y la comida y anota lo que pidió el cliente: con leche de almendra, sin tomate. Nadie corre a la barra con un papel.",
     plan: "Plan Premium",
     vista: <Orden />,
   },
   {
-    titulo: "Cocina y barra reciben lo suyo",
-    texto: "La comanda se imprime sola: los platos en cocina y las bebidas en la barra. Si una mesa lleva mucho rato esperando, el sistema lo avisa.",
+    titulo: "Barra y cocina reciben lo suyo",
+    texto: "La comanda se imprime sola: las bebidas en la barra y la comida en cocina. Si una mesa lleva mucho rato esperando, el sistema lo avisa.",
     plan: "Plan Premium",
     vista: <Tiquetes />,
   },
@@ -219,7 +219,7 @@ export default function ServiceTour() {
 
   return (
     <div className="lp-tour" style={{ "--lp-tour-ms": `${AUTO_MS}ms` } as CSSProperties}>
-      <div className="lp-tour-list" role="tablist" aria-label="Un día de servicio" aria-orientation="vertical">
+      <div className="lp-tour-list" role="tablist" aria-label="Un día en tu cafetería" aria-orientation="vertical">
         {PASOS.map((p, i) => {
           const selected = i === active;
           return (

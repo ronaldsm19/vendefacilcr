@@ -8,19 +8,19 @@ const PREGUNTAS = [
   },
   {
     q: "¿En cuánto tiempo puedo empezar?",
-    a: "Normalmente en menos de 24 horas después de confirmar el pago. En ese tiempo cargamos tus productos, configuramos tu negocio y te lo entregamos listo para usar.",
+    a: "El mismo día. Subís tu menú desde un Excel con la plantilla que te damos y quedás listo para abrir caja. Si preferís que lo carguemos nosotros, normalmente queda en menos de 24 horas.",
   },
   {
     q: "¿Mi equipo necesita saber de tecnología?",
-    a: "No. Cada persona ve solo lo que usa: el mesero las mesas y las comandas, la caja el cobro y el cierre. La capacitación toma cerca de 30 minutos y después tenés soporte por WhatsApp.",
+    a: "No. Cada persona ve solo lo que usa: el mesero las mesas y las comandas, la caja el cobro y el cierre. La capacitación toma cerca de 30 minutos y después tenés los videos de ayuda dentro del sistema y soporte por WhatsApp.",
   },
   {
     q: "¿Tiene app para el celular?",
-    a: "Muy pronto. Los meseros van a tener su propia app, incluida en el plan Premium, en App Store, Google Play y AppGallery. Mientras tanto, todo funciona desde el navegador del celular: el mesero ve el salón y manda las comandas a cocina y barra sin instalar nada.",
+    a: "Muy pronto. Los meseros van a tener su propia app, incluida en el plan Premium, en App Store, Google Play y AppGallery. Mientras tanto, todo funciona desde el navegador del celular: el mesero ve el salón y manda las comandas a la barra y a cocina sin instalar nada.",
   },
   {
     q: "¿Sirve si no tengo salón ni meseros?",
-    a: "Sí. Los planes Emprende y Pro están pensados para quien vende por encargo, para llevar o en mostrador.",
+    a: "Sí. El plan Pro está pensado para cafeterías que cobran en mostrador o para llevar.",
   },
   {
     q: "¿Hay contrato o permanencia?",
@@ -72,8 +72,8 @@ export function FinalCta() {
     <section className="lp-section lp-section--navy" aria-labelledby="lp-cierre">
       <div className="lp-wrap lp-final" data-reveal>
         <div>
-          <h2 id="lp-cierre" className="lp-h2">Este mes puede cerrar como lo planeaste.</h2>
-          <p className="lp-lead">Escribinos y te mostramos Ennea funcionando con el menú de un negocio como el tuyo.</p>
+          <h2 id="lp-cierre" className="lp-h2">Este mes podés saber cuánto te quedó.</h2>
+          <p className="lp-lead">Escribinos y te mostramos Ennea funcionando con el menú de una cafetería como la tuya.</p>
         </div>
         <div className="lp-final-actions">
           <DemoButton variant="warm" />
@@ -91,7 +91,7 @@ export function LandingFooter() {
         <div className="lp-footer-row">
           <div style={{ maxWidth: 360 }}>
             <Brand />
-            <p style={{ margin: "12px 0 0" }}>El sistema para restaurantes, sodas y cafeterías de Costa Rica.</p>
+            <p style={{ margin: "12px 0 0" }}>El sistema para cafeterías de Costa Rica.</p>
           </div>
           <nav className="lp-footer-links" aria-label="Pie de página">
             <a href="#como-funciona">Cómo funciona</a>
