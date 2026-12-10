@@ -177,10 +177,24 @@
   .lp-ticket ul { margin: 0; padding: 0; list-style: none; }
   .lp-ticket li { display: grid; grid-template-columns: 20px 1fr; }
   .lp-ticket-note { grid-column: 2; color: var(--lp-warm-ink); font-weight: 600; }
-  .lp-today { position: absolute; right: -6px; top: -26px; width: 212px; padding: 14px 16px; border: 1px solid var(--lp-line); border-radius: 14px; background: #FFFFFF; box-shadow: var(--lp-shadow); }
+  .lp-today { position: absolute; right: -6px; top: -60px; width: 212px; padding: 14px 16px; border: 1px solid var(--lp-line); border-radius: 14px; background: #FFFFFF; box-shadow: var(--lp-shadow); }
+  .lp-count { margin: 8px 0 10px; display: grid; gap: 4px; font-size: 13px; }
+  .lp-count > div { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .lp-count dt { color: var(--lp-ink-2); white-space: nowrap; }
+  .lp-today .lp-chip { white-space: nowrap; }
+  .lp-count dd { margin: 0; font-family: var(--lp-font-display); font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; }
+  /* El tablet del inicio: los números del día. La lista se corre a la derecha porque la comanda impresa tapa la esquina de abajo. */
+  .lp-tablet .lp-hero-today { padding: 18px; }
+  .lp-top { margin: 18px 0 0 150px; padding-top: 14px; border-top: 1px solid var(--lp-line); }
+  .lp-top ol { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 13.5px; }
+  .lp-top li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .lp-top b { font-family: var(--lp-font-display); font-variant-numeric: tabular-nums; }
   @media (max-width: 560px) {
-    .lp-scene { padding: 38px 0 104px 0; }
-    .lp-today { right: 8px; top: 0; width: 188px; }
+    .lp-scene { padding: 66px 0 104px 0; }
+    .lp-today { right: 8px; top: 0; }
+    /* En el celular la comanda cuelga más abajo: la lista va a todo el ancho y el tablet le deja lugar. */
+    .lp-tablet .lp-hero-today { padding-bottom: 84px; }
+    .lp-top { margin-left: 0; }
     .lp-ticket-wrap { left: 6px; }
     .lp-scene .lp-ticket { width: 164px; font-size: 10.5px; }
   }
@@ -210,17 +224,6 @@
   .lp .lp-ok-text { color: var(--lp-green); }
   .lp .lp-warm-text { color: var(--lp-warm-ink); }
   .lp .lp-muted { color: var(--lp-ink-3); }
-
-  .lp-tables { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-  .lp-table { min-height: 62px; padding: 8px 9px; border: 1px solid var(--lp-line); border-radius: 10px; background: #FFFFFF; display: flex; flex-direction: column; justify-content: space-between; }
-  .lp-table b { font-family: var(--lp-font-display); font-size: 13px; }
-  .lp-table span { font-size: 11px; color: var(--lp-ink-3); font-variant-numeric: tabular-nums; }
-  .lp-table[data-state="ocupada"] { border-color: var(--lp-blue-tint-2); background: var(--lp-blue-tint); }
-  .lp-table[data-state="ocupada"] span { color: var(--lp-blue); font-weight: 600; }
-  .lp-table[data-state="limpiar"] { border-color: var(--lp-amber-line); background: var(--lp-amber-tint); }
-  .lp-table[data-state="limpiar"] span { color: var(--lp-amber-ink); font-weight: 600; }
-  .lp-table[data-state="reservada"] { border-style: dashed; border-color: var(--lp-line-strong); background: transparent; }
-  @media (max-width: 420px) { .lp-tables { grid-template-columns: repeat(3, minmax(0, 1fr)); } .lp-table:nth-child(n + 10) { display: none; } }
 
   .lp-meter { height: 8px; border-radius: 999px; background: var(--lp-line); overflow: hidden; }
   .lp-meter > i { display: block; height: 100%; border-radius: inherit; background: var(--lp-blue); }
@@ -298,7 +301,7 @@
   .lp-points strong { display: block; font-family: var(--lp-font-display); font-weight: 600; font-size: 1.12rem; letter-spacing: -0.01em; }
   .lp-points p { margin: 4px 0 0; font-size: 0.98rem; color: var(--lp-ink-2); }
 
-  /* ── Calculadora de la meta ─────────────────────────────────────────────── */
+  /* ── Calculadora de fugas ──────────────────────────────────────────────── */
 
   .lp-calc { display: grid; gap: clamp(28px, 4vw, 56px); align-items: stretch; }
   @media (min-width: 900px) { .lp-calc { grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr); } }
@@ -367,7 +370,8 @@
   .lp-plan-tag { position: absolute; top: -14px; left: clamp(22px, 2.6vw, 30px); padding: 4px 12px; border-radius: 999px; background: var(--lp-blue); color: #FFFFFF; font-size: 0.8rem; font-weight: 600; white-space: nowrap; }
   .lp-plan-name { margin: 0; font-family: var(--lp-font-display); font-weight: 700; font-size: 1.5rem; letter-spacing: -0.02em; }
   .lp-plan-for { margin: 4px 0 0; font-size: 0.98rem; color: var(--lp-ink-2); }
-  .lp-plan-price { display: flex; align-items: baseline; gap: 6px; margin: 18px 0 22px; }
+  .lp-plan-price { display: flex; align-items: baseline; gap: 6px; margin: 18px 0 0; }
+  .lp-plan-day { margin: 6px 0 20px; font-size: 0.9rem; color: var(--lp-ink-2); font-variant-numeric: tabular-nums; }
   .lp-plan-price b { font-family: var(--lp-font-display); font-weight: 700; font-size: 2.6rem; line-height: 1; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
   .lp-plan-price span { font-size: 0.96rem; color: var(--lp-ink-3); }
   .lp-plan-more { margin: 24px 0 12px; font-size: 0.92rem; font-weight: 600; color: var(--lp-ink); }
@@ -456,7 +460,6 @@
   @keyframes lp-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
   @keyframes lp-print { from { clip-path: inset(0 0 100% 0); translate: 0 -18px; } to { clip-path: inset(-40px); translate: 0 0; } }
   @keyframes lp-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-  @keyframes lp-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(33, 72, 192, 0.35); } 50% { box-shadow: 0 0 0 7px rgba(33, 72, 192, 0); } }
 
   @media (prefers-reduced-motion: no-preference) {
     .lp-hero-copy > * { animation: lp-rise 0.6s ease-out both; }
@@ -467,7 +470,6 @@
     .lp-scene .lp-tablet { animation: lp-rise 0.7s 0.15s ease-out both; }
     .lp-scene .lp-today { animation: lp-rise 0.6s 0.55s ease-out both; }
     .lp-scene .lp-ticket-wrap { animation: lp-print 0.9s 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-    .lp-table[data-new] { animation: lp-pulse 2.4s 1.8s ease-out 3; }
     /* Lo que está más abajo aparece al llegar. Solo se esconde si el script ya marcó la página. */
     .lp[data-motion="on"] [data-reveal] { opacity: 0; transform: translateY(16px); transition: opacity 0.55s ease-out, transform 0.55s ease-out; }
     .lp[data-motion="on"] [data-reveal][data-in] { opacity: 1; transform: none; }

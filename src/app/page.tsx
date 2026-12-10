@@ -5,7 +5,7 @@ import { getListPrices } from "@/server/services/billing";
 import LandingNav from "@/components/landing/LandingNav";
 import LandingMotion from "@/components/landing/LandingMotion";
 import Hero from "@/components/landing/Hero";
-import { Problem, Service, Numbers, Goal, Compare, Start } from "@/components/landing/Sections";
+import { Problem, Service, Numbers, Leaks, Compare, Start, Support } from "@/components/landing/Sections";
 import AppMesero from "@/components/landing/AppMesero";
 import Pricing from "@/components/landing/Pricing";
 import { Faq, FinalCta, LandingFooter, WhatsAppFab } from "@/components/landing/Closing";
@@ -13,9 +13,9 @@ import MetaPixel from "@/components/landing/MetaPixel";
 import { metaPixelEnabled } from "@/lib/metaPixel";
 import "./landing.css";
 
-const TITLE = "Ennea | Que tu restaurante llegue a la meta del mes";
+const TITLE = "Ennea | Sabé cuánto gana tu cafetería cada día";
 const DESCRIPTION =
-  "Comandas, caja, inventario y gastos en un solo lugar para restaurantes, sodas y cafeterías de Costa Rica. Sabé cada día cuánto vendiste y cuánto te está quedando.";
+  "Ayudamos a dueños de cafetería a saber cuánto ganan cada día y a cerrar caja sabiendo cuánto faltó y dónde, sin Excel y sin estar en el local todo el día. Comandas, caja, inventario y gastos en un solo sistema.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -47,12 +47,13 @@ export default async function HomePage() {
       <main>
         <Hero />
         <Problem />
+        <Numbers />
         <Service />
         <AppMesero />
-        <Numbers />
-        <Goal />
         <Compare />
         <Start />
+        <Support />
+        <Leaks premiumPrice={prices.premium} />
         <Pricing prices={prices} />
         <Faq />
         <FinalCta />

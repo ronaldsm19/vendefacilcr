@@ -4,7 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import { Clock, LayoutGrid, Palette, UtensilsCrossed } from "lucide-react";
 
-// La app de los meseros, con capturas reales de la app de Android (restaurante de demostración).
+// La app de los meseros, con capturas reales de la app de Android (negocio de demostración).
 
 const PUNTOS = [
   {
@@ -15,7 +15,7 @@ const PUNTOS = [
   {
     icon: UtensilsCrossed,
     titulo: "La orden, desde la mesa",
-    texto: "Marca los platos con su foto, anota el «sin cebolla» y la comanda sale impresa en cocina y en barra.",
+    texto: "Marca cada bebida y cada plato con su foto, anota el «con leche de almendra» y la comanda sale impresa en la barra y en cocina.",
   },
   {
     icon: Clock,
@@ -24,7 +24,7 @@ const PUNTOS = [
   },
   {
     icon: Palette,
-    titulo: "Con los colores de tu restaurante",
+    titulo: "Con los colores de tu cafetería",
     texto: "Entra con su usuario y un PIN de cuatro dígitos, y la app se pinta con tu marca.",
   },
 ];
@@ -50,7 +50,7 @@ export default function AppMesero() {
           <h2 id="lp-app" className="lp-h2">Tus meseros toman la orden desde el teléfono.</h2>
           <p className="lp-lead">
             Con la app de Ennea cada mesero ve el salón en vivo, toma la orden en la mesa y la manda directo a
-            cocina y barra. Sin papelitos y sin carreras.
+            la barra y a cocina. Sin papelitos y sin carreras.
           </p>
           <ul className="lp-points">
             {PUNTOS.map((p) => (
@@ -100,7 +100,7 @@ export default function AppMesero() {
             <button type="button" aria-pressed={!noche} onClick={() => setNoche(false)}>Día</button>
             <button type="button" aria-pressed={noche} onClick={() => setNoche(true)}>Noche</button>
           </div>
-          <p className="lp-app-note">Capturas reales de la app, con un restaurante de demostración.</p>
+          <p className="lp-app-note">Capturas reales de la app, con un negocio de demostración.</p>
         </div>
       </div>
     </section>
