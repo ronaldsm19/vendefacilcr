@@ -27,6 +27,7 @@ const PUBLIC_ROUTES: Record<string, string> = {
   'superadmin/setup': 'protegida por SUPERADMIN_SETUP_SECRET',
   'app-invites/[code]': 'canje del QR de la app antes de tener sesión; límite por IP',
   'products/[id]/click': 'conteo de clics de la tienda pública',
+  'public/visit': 'conteo de visitas a la página pública (que se sirve de caché); límite por IP y solo rutas de ese negocio',
   'products': 'cerrada: responde 410 a todo',
   'health': 'chequeo de vida',
   'pagos/revision': 'aprobar/rechazar desde el correo; el enlace firmado y con vencimiento es la credencial; límite por IP',
