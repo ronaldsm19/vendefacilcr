@@ -73,7 +73,7 @@ export default function CorrectOpeningDialog({ cashSession, onClose, onSaved }: 
           <DialogDescription>
             {isFirstOpening
               ? "Si te equivocaste al abrir la caja, poné el monto correcto. El efectivo esperado del día se recalcula con este monto."
-              : `La caja inicial es lo que quedó en el último cierre (${fmt(cashSession.openingAmount)}) y no cambia. Corregí lo que contaste al abrir para que el aviso de faltante o sobrante sea el correcto.`}
+              : `Usalo solo si te equivocaste al contar la plata al abrir. Este número no cambia el efectivo esperado: la caja arranca con lo que dejó anotado el último cierre (${fmt(cashSession.openingAmount)}).`}
           </DialogDescription>
         </DialogHeader>
         <div className="px-6 pb-6 pt-2 space-y-4">
@@ -105,6 +105,11 @@ export default function CorrectOpeningDialog({ cashSession, onClose, onSaved }: 
                   : difference < 0
                   ? `⚠ Faltan ${fmt(Math.abs(difference))} respecto al último cierre.`
                   : `ℹ Sobran ${fmt(difference)} respecto al último cierre.`}
+              </p>
+            )}
+            {difference != null && difference > 0 && (
+              <p className="text-xs text-brand-dark/60 mt-1">
+                Si esa plata de verdad estaba en la caja, después de guardar tocá “Sumar al efectivo del día” en Movimientos de caja para que cuente en el cierre.
               </p>
             )}
           </div>

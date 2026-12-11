@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Loader2, Printer, Check, RefreshCw, Pencil, CreditCard, Smartphone } from "lucide-react";
+import { Loader2, Printer, Check, RefreshCw, Pencil, CreditCard, Smartphone, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cashCloseTicket, DEFAULT_TICKET_CONFIG, type TicketConfigData } from "@/lib/ticket";
 import { buildCashClosePayload, printCierre } from "@/lib/printBridge";
@@ -58,6 +58,7 @@ interface CashDeposit {
   amount: number;
   note?: string;
   date: string;
+  source?: "manual" | "apertura";
 }
 
 interface OpeningCorrection {
@@ -222,6 +223,10 @@ export default function CierreDeCajaPage() {
   const withdrawalsTotal = withdrawalsList.reduce((s, w) => s + (w.amount ?? 0), 0);
   const depositsList = session.open?.deposits ?? [];
   const depositsTotal = depositsList.reduce((s, d) => s + (d.amount ?? 0), 0);
+  // Sobrante del conteo de apertura que todavía no se sumó al efectivo del día: plata que había en la
+  // caja y que el último cierre no dejó anotada en "Dejo en caja" (lo típico: dejaron ₡0).
+  const openingSurplusAdded = depositsList.filter((d) => d.source === "apertura").reduce((s, d) => s + (d.amount ?? 0), 0);
+  const openingSurplusPending = Math.max(0, (session.open?.openingDifference ?? 0) - openingSurplusAdded);
 
   const todayClose = closes.find((c) => c._id === todayCloseId) ?? null;
   const editingClose = closes.find((c) => c._id === editingCloseId) ?? null;
@@ -351,6 +356,35 @@ export default function CierreDeCajaPage() {
     }
   }
 
+  const [addingOpening, setAddingOpening] = useState(false);
+  const [openingAddError, setOpeningAddError] = useState("");
+  async function handleAddOpeningSurplus() {
+    if (openingSurplusPending <= 0) return;
+    setAddingOpening(true);
+    setOpeningAddError("");
+    try {
+      const res = await fetch("/api/admin/cash-session/deposit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          amount: openingSurplusPending,
+          source: "apertura",
+          note: "Había en caja al abrir (el último cierre dejó menos anotado)",
+        }),
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        setOpeningAddError(d.error ?? "No se pudo sumar. Probá de nuevo.");
+        return;
+      }
+      await loadData();
+    } catch {
+      setOpeningAddError("No se pudo sumar. Revisá tu conexión.");
+    } finally {
+      setAddingOpening(false);
+    }
+  }
+
   async function handleClosingWithdrawal() {
     const base = totalContado > 0 ? totalContado : efectivoEsperado;
     const amount = base - cashLeft;
@@ -377,6 +411,8 @@ export default function CierreDeCajaPage() {
 
   async function handleClose() {
     if (!today || !closeReady) return;
+    if (cashLeft === 0 && (totalContado > 0 || efectivoEsperado > 0)
+      && !window.confirm("Vas a dejar ₡0 en caja, así que mañana la caja arranca en ₡0.\n\n¿De verdad no queda plata en la caja? Si queda, tocá Cancelar y poné cuánto en “Dejo en caja”.")) return;
     setCloseError("");
     setClosing(true);
     try {
@@ -703,8 +739,8 @@ export default function CierreDeCajaPage() {
                       <Button
                         type="button" variant="ghost" size="icon-sm"
                         onClick={() => setCorrectingOpening(true)}
-                        title="Corregir la apertura"
-                        aria-label="Corregir la apertura"
+                        title="Corregir el conteo de apertura"
+                        aria-label="Corregir el conteo de apertura"
                         className="text-brand-dark/50"
                       >
                         <Pencil className="w-3.5 h-3.5" />
@@ -714,17 +750,40 @@ export default function CierreDeCajaPage() {
 
                   <OpeningCorrectionsList items={session.open.openingCorrections ?? []} />
 
-                  {session.open.openingDifference != null && session.open.openingDifference !== 0 && (
-                    <div className={`rounded-xl px-3 py-2 text-xs font-medium ${
-                      session.open.openingDifference < 0
-                        ? "bg-red-50 border border-red-200 text-red-700"
-                        : "bg-amber-50 border border-amber-200 text-amber-700"
-                    }`}>
-                      {session.open.openingDifference < 0 ? "⚠" : "ℹ"} Al abrir se contaron {fmt(session.open.countedAmount ?? 0)}:{" "}
-                      {session.open.openingDifference < 0
-                        ? `faltan ${fmt(Math.abs(session.open.openingDifference))}`
-                        : `sobran ${fmt(session.open.openingDifference)}`}{" "}
-                      respecto a lo que quedó en el último cierre.
+                  {session.open.openingDifference != null && session.open.openingDifference < 0 && (
+                    <div className="rounded-xl px-3 py-2 text-xs font-medium bg-red-50 border border-red-200 text-red-700 space-y-1">
+                      <p>
+                        ⚠ Al abrir contaste {fmt(session.open.countedAmount ?? 0)}, pero el último cierre dejó{" "}
+                        {fmt(session.open.openingAmount)} en caja: faltan {fmt(Math.abs(session.open.openingDifference))}.
+                      </p>
+                      <p className="font-normal">
+                        Si te equivocaste al contar, corregí el conteo con el lápiz. Si de verdad falta, el cierre lo va a mostrar como faltante.
+                      </p>
+                    </div>
+                  )}
+                  {openingSurplusPending > 0 && (
+                    <div className="rounded-xl px-3 py-2.5 text-xs bg-amber-50 border border-amber-200 text-amber-800 space-y-2">
+                      <p className="font-medium">
+                        Al abrir contaste {fmt(session.open.countedAmount ?? 0)}, pero el último cierre dejó anotado{" "}
+                        {fmt(session.open.openingAmount)} en caja. Hay {fmt(openingSurplusPending)} que el sistema todavía no cuenta.
+                      </p>
+                      <p>
+                        Si esa plata de verdad estaba en la caja (por ejemplo, ayer se puso ₡0 en “Dejo en caja”), sumala para que
+                        el efectivo esperado del día salga bien. Si te equivocaste al contar, corregí el conteo con el lápiz.
+                      </p>
+                      <Button
+                        type="button" size="sm" onClick={handleAddOpeningSurplus} disabled={addingOpening}
+                        className="w-full gap-2"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        {addingOpening ? "Sumando…" : `Sumar ${fmt(openingSurplusPending)} al efectivo del día`}
+                      </Button>
+                      {openingAddError && <p className="text-red-700">{openingAddError}</p>}
+                    </div>
+                  )}
+                  {(session.open.openingDifference ?? 0) > 0 && openingSurplusPending === 0 && (
+                    <div className="rounded-xl px-3 py-2 text-xs font-medium bg-emerald-50 border border-emerald-200 text-emerald-700">
+                      ✓ Lo que sobró al abrir ({fmt(openingSurplusAdded)}) ya está sumado al efectivo del día.
                     </div>
                   )}
 
@@ -900,10 +959,13 @@ export default function CierreDeCajaPage() {
                   )}
                   {efectivoEsperado < 0 && (
                     <div className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] text-amber-800">
-                      El efectivo esperado salió negativo. Casi siempre es porque la caja inicial de hoy
-                      ({fmt(session.open?.openingAmount ?? 0)}) quedó más baja que el efectivo real —el cierre
-                      anterior dejó de menos— o entró menudo sin registrarlo. Corregí la caja inicial con el
-                      lápiz de arriba, o registrá lo que entró con Ingreso de efectivo.
+                      El efectivo esperado salió negativo: salió más plata de la que el sistema sabe que entró.
+                      Casi siempre es porque el cierre anterior dejó anotado menos de lo que de verdad quedó en
+                      “Dejo en caja” (hoy la caja arrancó en {fmt(session.open?.openingAmount ?? 0)}), o porque entró
+                      menudo sin registrarlo.{" "}
+                      {openingSurplusPending > 0
+                        ? `Arriba, en Movimientos de caja, tocá “Sumar ${fmt(openingSurplusPending)} al efectivo del día”.`
+                        : "Registrá lo que entró con Ingreso de efectivo, en Movimientos de caja."}
                     </div>
                   )}
                   {totalContado > 0 && (
@@ -1099,7 +1161,12 @@ export default function CierreDeCajaPage() {
                       onChange={(e) => { setCashLeft(Math.max(0, Number(e.target.value))); setCashLeftTouched(true); }}
                       className="w-full border border-brand-muted rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:border-brand-pink"
                     />
-                    <p className="text-[10px] text-brand-dark/40 mt-0.5">Caja inicial de mañana</p>
+                    <p className="text-[10px] text-brand-dark/40 mt-0.5">El efectivo que queda en la caja: con esto arranca mañana</p>
+                    {cashLeft === 0 && (totalContado > 0 || efectivoEsperado > 0) && (
+                      <p className="text-[10px] font-medium text-red-600 mt-0.5">
+                        Mañana la caja va a arrancar en ₡0. Si queda plata en la caja, poné cuánto: si no, mañana el cierre no cuadra.
+                      </p>
+                    )}
                     {totalContado > 0 && cashLeft > totalContado && (
                       <p className="text-[10px] text-amber-600 mt-0.5">
                         Estás dejando más ({fmt(cashLeft)}) de lo que contaste ({fmt(totalContado)}).

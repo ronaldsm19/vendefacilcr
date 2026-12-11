@@ -8,6 +8,9 @@ import { requirePlan } from "@/lib/plan";
  * POST /api/admin/cash-session/deposit — registra un ingreso de efectivo a la gaveta durante el
  * turno (menudo/cambio que se repone, un fondo que entra, etc.). Suma al efectivo esperado, al
  * revés del retiro. A diferencia del retiro no lleva "dejó en caja": solo entra plata.
+ *
+ * Con `source: "apertura"` suma el sobrante del conteo de apertura (había más plata que lo que dejó
+ * anotado el último cierre). Nunca más de lo que sobró al abrir, para que no se sume dos veces.
  */
 export async function POST(request: NextRequest) {
   const session = await getSession(request);
@@ -30,10 +33,25 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "No hay una caja abierta" }, { status: 404 });
   }
 
+  const fromOpening = body.source === "apertura";
+  if (fromOpening) {
+    const added = cashSession.deposits
+      .filter((d) => d.source === "apertura")
+      .reduce((s, d) => s + (d.amount ?? 0), 0);
+    const pending = Math.max(0, (cashSession.openingDifference ?? 0) - added);
+    if (pending <= 0) {
+      return NextResponse.json({ error: "El sobrante de la apertura ya se sumó" }, { status: 409 });
+    }
+    if (amount > pending) {
+      return NextResponse.json({ error: `Solo sobraron ${pending} al abrir` }, { status: 400 });
+    }
+  }
+
   cashSession.deposits.push({
     amount,
-    note: body.note ? String(body.note) : "",
+    note: body.note ? String(body.note).slice(0, 200) : "",
     date: new Date(),
+    source: fromOpening ? "apertura" : "manual",
   });
   await cashSession.save();
 

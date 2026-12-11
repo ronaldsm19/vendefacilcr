@@ -58,6 +58,8 @@ const CashSessionSchema = new Schema(
         amount: { type: Number, required: true },
         note:   { type: String, default: "" },
         date:   { type: Date, required: true },
+        // "apertura": plata que había en la caja al abrir y que el último cierre no dejó anotada.
+        source: { type: String, enum: ["manual", "apertura"], default: "manual" },
       }],
       default: [],
     },
