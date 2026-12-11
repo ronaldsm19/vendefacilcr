@@ -1,8 +1,8 @@
 import mongoose, { Schema } from "mongoose";
-import { PRODUCTS_SECTION_LIMITS as L, type ProductsSectionText } from "@/lib/storeTexts";
 
 export interface ISiteSettings {
   tenantId: string;
+  /** Portada y «Nosotros» de la tienda anterior: ya no se editan; solo arman la página inicial de quien no ha publicado la suya. */
   hero: {
     tagline: string;
     subtagline: string;
@@ -14,8 +14,10 @@ export interface ISiteSettings {
     paragraph2: string;
     images: string[];
   };
-  /** Textos de la sección de productos de la tienda (vacío = texto neutro, ver src/lib/storeTexts.ts). */
-  productsSection?: ProductsSectionText;
+  /** La página pública publicada (src/lib/sitePage.ts). Sin guardar = se arma con hero/about y los colores de la marca. */
+  site?: unknown;
+  /** Borrador de la página: lo que el dueño va guardando en el editor antes de publicar. */
+  siteDraft?: unknown;
 }
 
 const SiteSettingsSchema = new Schema(
@@ -32,13 +34,9 @@ const SiteSettingsSchema = new Schema(
       paragraph2: { type: String, default: "" },
       images:     { type: [String], default: [] },
     },
-    productsSection: {
-      eyebrow:     { type: String, default: "", maxlength: L.eyebrow },
-      title:       { type: String, default: "", maxlength: L.title },
-      highlight:   { type: String, default: "", maxlength: L.highlight },
-      description: { type: String, default: "", maxlength: L.description },
-      badge:       { type: String, default: "", maxlength: L.badge },
-    },
+    // Se guardan ya validados por readSite (src/lib/sitePage.ts), que es quien conoce la forma.
+    site:      { type: Schema.Types.Mixed, default: undefined },
+    siteDraft: { type: Schema.Types.Mixed, default: undefined },
   },
   { timestamps: true }
 );

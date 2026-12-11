@@ -2,9 +2,10 @@
 
 import { useState, useEffect, useRef, useMemo } from "react";
 import Image from "next/image";
-import { useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { useParams, useSearchParams } from "next/navigation";
 import {
-  Upload, X, Loader2, Check, Plus, Trash2, Phone, Palette, GripVertical, ChevronUp, ChevronDown, AlertCircle,
+  Upload, Loader2, Check, Plus, Trash2, Phone, Palette, GripVertical, ChevronUp, ChevronDown, AlertCircle,
   AlertTriangle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -24,10 +25,6 @@ import { DEFAULT_COMANDA_CONFIG, readComandaConfig, type ComandaConfigData } fro
 import { DEFAULT_POS_CHARGES, readPosCharges, type PosCharges } from "@/lib/pricing";
 import { isSimplifiedRegime } from "@/lib/saleReceipt";
 import {
-  EMPTY_PRODUCTS_SECTION, PRODUCTS_SECTION_FALLBACK, PRODUCTS_SECTION_LIMITS, productsSectionForDisplay,
-  readProductsSectionText, type ProductsSectionText,
-} from "@/lib/storeTexts";
-import {
   DndContext, closestCenter, PointerSensor, useSensor, useSensors, type DragEndEvent,
 } from "@dnd-kit/core";
 import {
@@ -35,7 +32,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 
-const CONFIG_TABS = ["marca", "portada", "nosotros", "productos", "menu", "ticket", "comandas", "caja"] as const;
+const CONFIG_TABS = ["marca", "pagina", "portada", "productos", "ticket", "comandas", "caja"] as const;
 type ConfigTab = (typeof CONFIG_TABS)[number];
 
 interface Category {
@@ -144,19 +141,6 @@ function SortableCategoryRow({
   );
 }
 
-interface HeroData {
-  tagline: string;
-  subtagline: string;
-  badge: string;
-}
-
-interface AboutData {
-  title: string;
-  paragraph1: string;
-  paragraph2: string;
-  images: string[];
-}
-
 interface SocialData {
   whatsapp: string;
   instagram: string;
@@ -164,19 +148,6 @@ interface SocialData {
   tiktok: string;
   youtube: string;
 }
-
-const HERO_DEFAULTS: HeroData = {
-  tagline:    "",
-  subtagline: "",
-  badge:      "",
-};
-
-const ABOUT_DEFAULTS: AboutData = {
-  title: "",
-  paragraph1: "",
-  paragraph2: "",
-  images: ["", "", "", ""],
-};
 
 const SOCIAL_DEFAULTS: SocialData = {
   whatsapp: "",
@@ -197,34 +168,6 @@ interface ThemeData {
   logoBgColor: string;
   heroImageUrl: string;
 }
-
-interface MenuConfigData {
-  columns: 1 | 2 | 3;
-  showImage: boolean;
-  showPrice: boolean;
-  primaryColor: string;
-  secondaryColor: string;
-  accentColor: string;
-  bgImageUrl: string;
-  bgBlur: number;
-  title: string;
-  description: string;
-  fontFamily: string;
-}
-
-const MENU_CONFIG_DEFAULTS: MenuConfigData = {
-  columns: 2,
-  showImage: true,
-  showPrice: true,
-  primaryColor: "",
-  secondaryColor: "",
-  accentColor: "",
-  bgImageUrl: "",
-  bgBlur: 0,
-  title: "",
-  description: "",
-  fontFamily: "default",
-};
 
 // ── Datos de ejemplo para las previas del Ticket electrónico ──────
 const MOCK_SALE: SaleTicketData = {
@@ -286,21 +229,6 @@ const THEME_DEFAULTS: ThemeData = {
   heroImageUrl: "",
 };
 
-const FONT_OPTIONS: { key: string; label: string; css: string }[] = [
-  { key: "default",    label: "Inter",             css: "Inter, system-ui, sans-serif" },
-  { key: "playfair",   label: "Playfair Display",  css: "var(--font-playfair), Georgia, serif" },
-  { key: "montserrat", label: "Montserrat",         css: "var(--font-montserrat), system-ui, sans-serif" },
-  { key: "nunito",     label: "Nunito",             css: "var(--font-nunito), system-ui, sans-serif" },
-  { key: "lato",       label: "Lato",               css: "var(--font-lato), system-ui, sans-serif" },
-];
-
-const SHAPE_OPTIONS: { key: string; label: string; borderClass: string }[] = [
-  { key: "circle",  label: "Circular",    borderClass: "rounded-full" },
-  { key: "rounded", label: "Redondeado",  borderClass: "rounded-xl" },
-  { key: "square",  label: "Cuadrado",    borderClass: "rounded-none" },
-  { key: "none",    label: "Sin marco",   borderClass: "rounded-none" },
-];
-
 function IconInstagram({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
@@ -352,39 +280,12 @@ export default function ConfiguracionPage() {
   const [loadingTheme, setLoadingTheme] = useState(true);
   const [savingTheme, setSavingTheme] = useState(false);
   const [savedTheme, setSavedTheme] = useState(false);
-  const [uploadingHero, setUploadingHero] = useState(false);
-  const heroFileRef = useRef<HTMLInputElement>(null);
-
-  // ── Hero state ───────────────────────────────────────────────────
-  const [hero, setHero] = useState<HeroData>(HERO_DEFAULTS);
-  const [savingHero, setSavingHero] = useState(false);
-  const [savedHero, setSavedHero] = useState(false);
-
-  // ── Textos de la sección de productos de la tienda ───────────────
-  const [productsText, setProductsText] = useState<ProductsSectionText>(EMPTY_PRODUCTS_SECTION);
-  const [savingProductsText, setSavingProductsText] = useState(false);
-  const [savedProductsText, setSavedProductsText] = useState(false);
-  const [productsTextError, setProductsTextError] = useState<string | null>(null);
-
-  // ── About state ──────────────────────────────────────────────────
-  const [about, setAbout] = useState<AboutData>(ABOUT_DEFAULTS);
-  const [loadingAbout, setLoadingAbout] = useState(true);
-  const [savingAbout, setSavingAbout] = useState(false);
-  const [savedAbout, setSavedAbout] = useState(false);
-  const [uploadingIdx, setUploadingIdx] = useState<number | null>(null);
 
   // ── Social state ─────────────────────────────────────────────────
   const [social, setSocial] = useState<SocialData>(SOCIAL_DEFAULTS);
   const [loadingSocial, setLoadingSocial] = useState(true);
   const [savingSocial, setSavingSocial] = useState(false);
   const [savedSocial, setSavedSocial] = useState(false);
-
-  // ── Menu config state ────────────────────────────────────────────
-  const [menuConfig, setMenuConfig] = useState<MenuConfigData>(MENU_CONFIG_DEFAULTS);
-  const [savingMenu, setSavingMenu] = useState(false);
-  const [savedMenu, setSavedMenu] = useState(false);
-  const [uploadingMenuBg, setUploadingMenuBg] = useState(false);
-  const menuBgFileRef = useRef<HTMLInputElement>(null);
 
   // ── Ticket config state ──────────────────────────────────────────
   const [ticketConfig, setTicketConfig] = useState<TicketConfigData>(DEFAULT_TICKET_CONFIG);
@@ -421,6 +322,7 @@ export default function ConfiguracionPage() {
   // ?tab=portada abre esa pestaña: así llegan el buscador del panel y los primeros pasos de Inicio.
   // Se ajusta durante el render para que también cambie si ya se estaba en Configuración.
   const tabParam = useSearchParams().get("tab");
+  const slug = String(useParams().tenant ?? "");
   const [seenTabParam, setSeenTabParam] = useState<string | null>(null);
   if (tabParam !== seenTabParam) {
     setSeenTabParam(tabParam);
@@ -440,13 +342,6 @@ export default function ConfiguracionPage() {
   const [catSectionError, setCatSectionError] = useState<string | null>(null);
   const catSensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
-  const fileRefs = [
-    useRef<HTMLInputElement>(null),
-    useRef<HTMLInputElement>(null),
-    useRef<HTMLInputElement>(null),
-    useRef<HTMLInputElement>(null),
-  ];
-
   useEffect(() => {
     // Logo
     fetch("/api/admin/profile")
@@ -459,30 +354,11 @@ export default function ConfiguracionPage() {
       .then((data) => setTheme({ ...THEME_DEFAULTS, ...data }))
       .finally(() => setLoadingTheme(false));
 
-    // About + Hero
-    fetch("/api/admin/settings")
-      .then((r) => r.json())
-      .then((data) => {
-        if (data?.hero) setHero({ ...HERO_DEFAULTS, ...data.hero });
-        if (data?.productsSection) setProductsText(readProductsSectionText(data.productsSection));
-        if (data?.about) {
-          const imgs = [...(data.about.images ?? [])];
-          while (imgs.length < 4) imgs.push("");
-          setAbout({ ...ABOUT_DEFAULTS, ...data.about, images: imgs });
-        }
-      })
-      .finally(() => setLoadingAbout(false));
-
     // Social
     fetch("/api/admin/social")
       .then((r) => r.json())
       .then((data) => setSocial({ ...SOCIAL_DEFAULTS, ...data }))
       .finally(() => setLoadingSocial(false));
-
-    // Menu config
-    fetch("/api/admin/menu-config")
-      .then((r) => r.json())
-      .then((data) => setMenuConfig({ ...MENU_CONFIG_DEFAULTS, ...data }));
 
     // Categories
     fetch("/api/admin/categories")
@@ -578,128 +454,6 @@ export default function ConfiguracionPage() {
     }
   }
 
-  async function handleHeroUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploadingHero(true);
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-      if (theme.heroImageUrl) formData.append("oldImageUrl", theme.heroImageUrl);
-      const res = await fetch("/api/admin/upload?folder=hero", { method: "POST", body: formData });
-      const data = await res.json();
-      if (res.ok) setTheme((prev) => ({ ...prev, heroImageUrl: data.url }));
-    } finally {
-      setUploadingHero(false);
-      if (heroFileRef.current) heroFileRef.current.value = "";
-    }
-  }
-
-  async function handleRemoveHero() {
-    if (!theme.heroImageUrl) return;
-    fetch("/api/admin/upload", {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url: theme.heroImageUrl }),
-    }).catch(console.error);
-    setTheme((prev) => ({ ...prev, heroImageUrl: "" }));
-  }
-
-  // ── Handlers: hero text ──────────────────────────────────────────
-  async function handleSaveHero(e: React.FormEvent) {
-    e.preventDefault();
-    setSavingHero(true);
-    try {
-      await fetch("/api/admin/settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ hero }),
-      });
-      setSavedHero(true);
-      setTimeout(() => setSavedHero(false), 3000);
-    } finally {
-      setSavingHero(false);
-    }
-  }
-
-  // ── Handlers: textos de la sección de productos ──────────────────
-  async function handleSaveProductsText(e: React.FormEvent) {
-    e.preventDefault();
-    setSavingProductsText(true);
-    setProductsTextError(null);
-    try {
-      const res = await fetch("/api/admin/settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ productsSection: productsText }),
-      });
-      if (!res.ok) {
-        setProductsTextError("No se pudieron guardar los textos. Intentá de nuevo.");
-        return;
-      }
-      setSavedProductsText(true);
-      setTimeout(() => setSavedProductsText(false), 3000);
-    } finally {
-      setSavingProductsText(false);
-    }
-  }
-
-  // ── Handlers: about ──────────────────────────────────────────────
-  async function handleSaveAbout(e: React.FormEvent) {
-    e.preventDefault();
-    setSavingAbout(true);
-    try {
-      const images = about.images.filter(Boolean);
-      await fetch("/api/admin/settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ about: { ...about, images } }),
-      });
-      setSavedAbout(true);
-      setTimeout(() => setSavedAbout(false), 3000);
-    } finally {
-      setSavingAbout(false);
-    }
-  }
-
-  async function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>, idx: number) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploadingIdx(idx);
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const res = await fetch("/api/admin/upload?folder=about", { method: "POST", body: formData });
-      const data = await res.json();
-      if (res.ok) {
-        setAbout((prev) => {
-          const imgs = [...prev.images];
-          imgs[idx] = data.url;
-          return { ...prev, images: imgs };
-        });
-      }
-    } finally {
-      setUploadingIdx(null);
-      if (fileRefs[idx].current) fileRefs[idx].current!.value = "";
-    }
-  }
-
-  function removeImage(idx: number) {
-    const url = about.images[idx];
-    setAbout((prev) => {
-      const imgs = [...prev.images];
-      imgs[idx] = "";
-      return { ...prev, images: imgs };
-    });
-    if (url) {
-      fetch("/api/admin/upload", {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url }),
-      }).catch(console.error);
-    }
-  }
-
   // ── Handlers: social ─────────────────────────────────────────────
   async function handleSaveSocial(e: React.FormEvent) {
     e.preventDefault();
@@ -714,51 +468,6 @@ export default function ConfiguracionPage() {
       setTimeout(() => setSavedSocial(false), 3000);
     } finally {
       setSavingSocial(false);
-    }
-  }
-
-  // ── Handlers: menu background image ─────────────────────────────
-  async function handleMenuBgUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploadingMenuBg(true);
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-      if (menuConfig.bgImageUrl) formData.append("oldImageUrl", menuConfig.bgImageUrl);
-      const res = await fetch("/api/admin/upload?folder=menu", { method: "POST", body: formData });
-      const data = await res.json();
-      if (res.ok) setMenuConfig((prev) => ({ ...prev, bgImageUrl: data.url }));
-    } finally {
-      setUploadingMenuBg(false);
-      if (menuBgFileRef.current) menuBgFileRef.current.value = "";
-    }
-  }
-
-  async function handleRemoveMenuBg() {
-    if (!menuConfig.bgImageUrl) return;
-    fetch("/api/admin/upload", {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url: menuConfig.bgImageUrl }),
-    }).catch(console.error);
-    setMenuConfig((prev) => ({ ...prev, bgImageUrl: "" }));
-  }
-
-  // ── Handlers: menu config ────────────────────────────────────────
-  async function handleSaveMenuConfig(e: React.FormEvent) {
-    e.preventDefault();
-    setSavingMenu(true);
-    try {
-      await fetch("/api/admin/menu-config", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(menuConfig),
-      });
-      setSavedMenu(true);
-      setTimeout(() => setSavedMenu(false), 3000);
-    } finally {
-      setSavingMenu(false);
     }
   }
 
@@ -994,7 +703,7 @@ export default function ConfiguracionPage() {
   const saleTicketRows = useMemo(() => buildSaleRows(MOCK_SALE, ticketConfig), [ticketConfig]);
   const cashCloseTicketRows = useMemo(() => buildCashCloseRows(MOCK_CASH_CLOSE, ticketConfig), [ticketConfig]);
 
-  if (loadingAbout || loadingSocial || loadingTheme) {
+  if (loadingSocial || loadingTheme) {
     return (
       <div className="flex items-center justify-center h-64">
         <Loader2 className="w-6 h-6 animate-spin text-brand-pink" />
@@ -1003,11 +712,10 @@ export default function ConfiguracionPage() {
   }
 
   const ALL_TABS = [
-    { key: "marca",    label: "Marca",    icon: "🎨", title: "Identidad de marca",      desc: "Logo, colores, tipografía y apariencia visual de tu tienda." },
-    { key: "portada",  label: "Portada",  icon: "🏠", title: "Portada y contacto",       desc: "Texto principal de la tienda y redes sociales." },
-    { key: "nosotros", label: "Nosotros", icon: "👥", title: "Sección Nosotros",          desc: "Texto e imágenes de la sección \"Nosotros\" en tu tienda." },
-    { key: "productos",label: "Productos",icon: "📦", title: "Productos en tu tienda",              desc: "Textos de la sección de productos de tu tienda y el orden de tus familias." },
-    { key: "menu",     label: "Menú",     icon: "🍽", title: "Menú público",             desc: "Configurá la página de menú que ven tus clientes." },
+    { key: "marca",    label: "Marca",    icon: "🎨", title: "Identidad de marca",       desc: "Logo y colores de tu negocio." },
+    { key: "pagina",   label: "Página",   icon: "🌐", title: "Página del negocio",       desc: "Lo que ven tus clientes cuando entran a tu dirección." },
+    { key: "portada",  label: "Contacto", icon: "📱", title: "Contacto y redes",         desc: "El WhatsApp y las redes sociales de tu negocio." },
+    { key: "productos",label: "Productos",icon: "📦", title: "Secciones y familias",     desc: "Las secciones de tu negocio y el orden de tus familias de productos." },
     { key: "comandas", label: "Comandas", icon: "⏱️", title: "Comandas",                 desc: "Umbrales de tiempo para las mesas con comandas activas." },
     { key: "ticket",   label: "Ticket",   icon: "🧾", title: "Ticket electrónico",        desc: "Datos que aparecen en tus tickets impresos." },
     { key: "caja",     label: "Caja",     icon: "🔒", title: "Caja",                     desc: "Impuesto, servicio y propina del punto de venta, y la contraseña para eliminar ventas." },
@@ -1082,9 +790,9 @@ export default function ConfiguracionPage() {
       {/* ── Logo ────────────────────────────────────────────────────── */}
       <section className="bg-white rounded-2xl border border-brand-muted p-4 sm:p-6 space-y-4">
         <div>
-          <h2 className="font-semibold text-brand-dark text-lg">Logo de tu tienda</h2>
+          <h2 className="font-semibold text-brand-dark text-lg">Logo de tu negocio</h2>
           <p className="text-sm text-brand-dark/50 mt-0.5">
-            Aparece en la portada y en el panel de login de tu tienda.
+            Aparece en tu página y en el panel de tu negocio.
           </p>
         </div>
 
@@ -1144,9 +852,9 @@ export default function ConfiguracionPage() {
           <div className="flex items-center gap-2">
             <Palette className="w-5 h-5 text-brand-pink" />
             <div>
-              <h2 className="font-semibold text-brand-dark text-lg">Apariencia de tu tienda</h2>
+              <h2 className="font-semibold text-brand-dark text-lg">Colores de tu marca</h2>
               <p className="text-sm text-brand-dark/50 mt-0.5">
-                Personalizá los colores, tipografía y fondo de tu tienda.
+                Se usan en tu panel y son el punto de partida de los colores de tu página.
               </p>
             </div>
           </div>
@@ -1179,177 +887,9 @@ export default function ConfiguracionPage() {
             </div>
           </div>
 
-          {/* Color de fondo */}
-          <div>
-            <label className="block text-sm font-medium text-brand-dark mb-1">Color de fondo de la tienda</label>
-            <p className="text-xs text-brand-dark/40 mb-3">Se aplica al fondo de las secciones de contenido. Se ignora si el modo oscuro está activo.</p>
-            <div className="flex items-center gap-3">
-              <div className={`relative w-12 h-12 rounded-xl border-2 border-brand-muted shadow-sm transition-opacity ${theme.darkMode ? "opacity-40 pointer-events-none" : "hover:shadow-md cursor-pointer"}`}>
-                <div className="absolute inset-0 rounded-xl border border-brand-muted/50 pointer-events-none" style={{ backgroundColor: theme.backgroundColor }} />
-                <input
-                  type="color"
-                  value={theme.backgroundColor}
-                  onChange={(e) => setTheme((prev) => ({ ...prev, backgroundColor: e.target.value }))}
-                  disabled={theme.darkMode}
-                  className="absolute inset-0 w-full h-full cursor-pointer opacity-0 z-10"
-                />
-              </div>
-              <span className="text-sm text-brand-dark/60 font-mono">{theme.backgroundColor}</span>
-            </div>
-          </div>
-
-          {/* Modo oscuro */}
-          <div>
-            <label className="block text-sm font-medium text-brand-dark mb-1">Modo oscuro</label>
-            <p className="text-xs text-brand-dark/40 mb-3">Activa un fondo oscuro para toda la tienda. Ideal para marcas con identidad oscura.</p>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={theme.darkMode}
-              onClick={() => setTheme((prev) => ({ ...prev, darkMode: !prev.darkMode }))}
-              className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-brand-pink focus:ring-offset-2 ${theme.darkMode ? "gradient-bg" : "bg-brand-muted"}`}
-            >
-              <span
-                className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-md transition-transform ${theme.darkMode ? "translate-x-6" : "translate-x-1"}`}
-              />
-            </button>
-            <span className="ml-3 text-sm text-brand-dark/60">{theme.darkMode ? "Activo" : "Inactivo"}</span>
-          </div>
-
-          {/* Tipografía */}
-          <div>
-            <label className="block text-sm font-medium text-brand-dark mb-3">Tipografía</label>
-            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2">
-              {FONT_OPTIONS.map((opt) => (
-                <button
-                  key={opt.key}
-                  type="button"
-                  onClick={() => setTheme((prev) => ({ ...prev, fontFamily: opt.key }))}
-                  className={`p-3 rounded-xl border-2 text-left transition-all ${
-                    theme.fontFamily === opt.key
-                      ? "border-brand-pink bg-brand-pink/5"
-                      : "border-brand-muted hover:border-brand-pink/30"
-                  }`}
-                >
-                  <p className="text-lg font-bold text-brand-dark" style={{ fontFamily: opt.css }}>Aa</p>
-                  <p className="text-xs text-brand-dark/50 mt-1 truncate">{opt.label}</p>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Forma del logo */}
-          <div>
-            <label className="block text-sm font-medium text-brand-dark mb-3">Forma del logo</label>
-            <div className="flex flex-wrap gap-3 xl:grid xl:grid-cols-4 xl:gap-3">
-              {SHAPE_OPTIONS.map((opt) => (
-                <button
-                  key={opt.key}
-                  type="button"
-                  onClick={() => setTheme((prev) => ({ ...prev, logoShape: opt.key }))}
-                  className={`flex flex-col items-center gap-2 p-3 rounded-xl border-2 transition-all min-w-[72px] ${
-                    theme.logoShape === opt.key
-                      ? "border-brand-pink bg-brand-pink/5"
-                      : "border-brand-muted hover:border-brand-pink/30"
-                  }`}
-                >
-                  <div className={`w-10 h-10 bg-brand-muted border-2 border-brand-dark/10 ${opt.borderClass}`} />
-                  <span className="text-xs text-brand-dark/60 text-center leading-tight">{opt.label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Color de fondo del logo */}
-          <div>
-            <label className="block text-sm font-medium text-brand-dark mb-1">Color de fondo del logo</label>
-            <p className="text-xs text-brand-dark/40 mb-3">Opcional — aparece detrás del logo en el pie de página.</p>
-            <div className="flex items-center gap-3">
-              <div className="relative w-12 h-12 rounded-xl border-2 border-brand-muted shadow-sm hover:shadow-md cursor-pointer transition-shadow">
-                <div
-                  className="absolute inset-0 rounded-xl border border-brand-muted/50 pointer-events-none"
-                  style={{ backgroundColor: theme.logoBgColor || "#FFFFFF" }}
-                />
-                <input
-                  type="color"
-                  value={theme.logoBgColor || "#FFFFFF"}
-                  onChange={(e) => setTheme((prev) => ({ ...prev, logoBgColor: e.target.value }))}
-                  className="absolute inset-0 w-full h-full cursor-pointer opacity-0 z-10"
-                />
-              </div>
-              {theme.logoBgColor && (
-                <button
-                  type="button"
-                  onClick={() => setTheme((prev) => ({ ...prev, logoBgColor: "" }))}
-                  className="text-xs text-brand-dark/40 hover:text-red-500 transition-colors underline"
-                >
-                  Quitar
-                </button>
-              )}
-              {!theme.logoBgColor && (
-                <span className="text-xs text-brand-dark/40">Sin color de fondo</span>
-              )}
-            </div>
-          </div>
-
-          {/* Imagen de fondo del hero */}
-          <div>
-            <label className="block text-sm font-medium text-brand-dark mb-1">Imagen de fondo del hero</label>
-            <p className="text-xs text-brand-dark/40 mb-3">
-              Se muestra detrás del texto principal con el color de tu marca al 70% de opacidad.
-            </p>
-            <input
-              ref={heroFileRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
-              className="hidden"
-              onChange={handleHeroUpload}
-            />
-            {theme.heroImageUrl ? (
-              <div className="flex items-center gap-3">
-                <div className="relative w-20 h-20 rounded-xl overflow-hidden border border-brand-muted shrink-0">
-                  <Image src={theme.heroImageUrl} alt="Hero" fill className="object-cover" sizes="80px" />
-                </div>
-                <div className="flex flex-col gap-2">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => heroFileRef.current?.click()}
-                    disabled={uploadingHero}
-                  >
-                    {uploadingHero ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-                    Cambiar
-                  </Button>
-                  <Button type="button" variant="destructive" size="sm" onClick={handleRemoveHero}>
-                    <Trash2 className="w-4 h-4" />
-                    Eliminar imagen
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => heroFileRef.current?.click()}
-                disabled={uploadingHero}
-                className="w-full border-2 border-dashed border-brand-muted rounded-xl p-6 flex flex-col items-center gap-2 hover:border-brand-pink/40 hover:bg-brand-pink/5 transition-all"
-              >
-                {uploadingHero ? (
-                  <Loader2 className="w-6 h-6 animate-spin text-brand-pink" />
-                ) : (
-                  <>
-                    <Upload className="w-6 h-6 text-brand-dark/30" />
-                    <span className="text-sm text-brand-dark/40">Subir imagen de fondo</span>
-                    <span className="text-xs text-brand-dark/30">JPG, PNG, WebP — máx 5 MB</span>
-                  </>
-                )}
-              </button>
-            )}
-          </div>
-
           <div className="flex items-center gap-3 pt-1">
             <Button type="submit" disabled={savingTheme} className="flex-1">
-              {savingTheme ? "Guardando..." : "Guardar apariencia"}
+              {savingTheme ? "Guardando..." : "Guardar colores"}
             </Button>
             {savedTheme && (
               <span className="flex items-center gap-1.5 text-sm text-emerald-600 font-medium">
@@ -1362,75 +902,29 @@ export default function ConfiguracionPage() {
 
       </>}
 
-      {/* ── TAB: PORTADA ── Hero + Redes Sociales ───────────────────── */}
-      {activeTab === "portada" && <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-
-      {/* ── Hero (texto de portada) ─────────────────────────────────── */}
-      <form onSubmit={handleSaveHero}>
-        <section className="bg-white rounded-2xl border border-brand-muted p-4 sm:p-6 space-y-4">
+      {/* ── TAB: PÁGINA ── Entrada al editor de la página pública ────── */}
+      {activeTab === "pagina" && (
+        <section className="bg-white rounded-2xl border border-brand-muted p-4 sm:p-6 space-y-4 max-w-xl">
           <div>
-            <h2 className="font-semibold text-brand-dark text-lg">Texto de portada</h2>
+            <h2 className="font-semibold text-brand-dark text-lg">La página de tu negocio</h2>
             <p className="text-sm text-brand-dark/50 mt-0.5">
-              El texto principal que ven tus clientes al entrar a tu tienda.
+              Portada, pestañas (tu historia, contacto y las que vos agregués), fotos, horario y estilo. Vas viendo
+              cómo queda mientras la armás, y tus clientes no ven los cambios hasta que la publicás.
             </p>
           </div>
-
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-brand-dark mb-1">
-                Eslogan principal
-              </label>
-              <input
-                type="text"
-                value={hero.tagline}
-                onChange={(e) => setHero((prev) => ({ ...prev, tagline: e.target.value }))}
-                placeholder="Tu tienda en línea, siempre disponible"
-                className="w-full px-3 py-2 text-sm border border-brand-muted rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-pink/30 placeholder:text-brand-dark/25"
-              />
-              <p className="text-xs text-brand-dark/40 mt-1">Frase corta que describe tu negocio.</p>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-brand-dark mb-1">
-                Subtítulo
-              </label>
-              <input
-                type="text"
-                value={hero.subtagline}
-                onChange={(e) => setHero((prev) => ({ ...prev, subtagline: e.target.value }))}
-                placeholder="Pedidos fáciles y rápidos por WhatsApp"
-                className="w-full px-3 py-2 text-sm border border-brand-muted rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-pink/30 placeholder:text-brand-dark/25"
-              />
-              <p className="text-xs text-brand-dark/40 mt-1">Descripción de apoyo debajo del eslogan.</p>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-brand-dark mb-1">
-                Badge / etiqueta
-              </label>
-              <input
-                type="text"
-                value={hero.badge}
-                onChange={(e) => setHero((prev) => ({ ...prev, badge: e.target.value }))}
-                placeholder="📦 Pedidos por encargo"
-                className="w-full px-3 py-2 text-sm border border-brand-muted rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-pink/30 placeholder:text-brand-dark/25"
-              />
-              <p className="text-xs text-brand-dark/40 mt-1">Etiqueta pequeña que aparece sobre el nombre (podés incluir un emoji).</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 pt-1">
-            <Button type="submit" disabled={savingHero} className="flex-1">
-              {savingHero ? "Guardando..." : "Guardar texto de portada"}
+          <div className="flex flex-wrap items-center gap-4">
+            <Button asChild>
+              <Link href={`/${slug}/admin/configuracion/pagina`}>Abrir el editor</Link>
             </Button>
-            {savedHero && (
-              <span className="flex items-center gap-1.5 text-sm text-emerald-600 font-medium">
-                <Check className="w-4 h-4" /> Guardado
-              </span>
-            )}
+            <a href={`/${slug}`} target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-brand-dark/60 underline hover:text-brand-dark">
+              Ver mi página
+            </a>
           </div>
         </section>
-      </form>
+      )}
+
+      {/* ── TAB: CONTACTO ── WhatsApp y redes sociales ──────────────── */}
+      {activeTab === "portada" && <div className="max-w-xl">
 
       {/* ── Redes Sociales ──────────────────────────────────────────── */}
       <form onSubmit={handleSaveSocial}>
@@ -1438,7 +932,7 @@ export default function ConfiguracionPage() {
           <div>
             <h2 className="font-semibold text-brand-dark text-lg">Redes sociales y contacto</h2>
             <p className="text-sm text-brand-dark/50 mt-0.5">
-              Estos datos aparecen en el pie de página de tu tienda.
+              El WhatsApp recibe los pedidos y las consultas de tu página. Las redes salen al pie.
             </p>
           </div>
 
@@ -1537,197 +1031,8 @@ export default function ConfiguracionPage() {
 
       </div>}
 
-      {/* ── TAB: NOSOTROS ── Sección About ──────────────────────────── */}
-      {activeTab === "nosotros" && <>
-
-      {/* ── Sección Nosotros ────────────────────────────────────────── */}
-      <form onSubmit={handleSaveAbout}>
-        <section className="bg-white rounded-2xl border border-brand-muted p-4 sm:p-6 space-y-4">
-          <h2 className="font-semibold text-brand-dark text-lg">Sección &quot;Nosotros&quot;</h2>
-
-          <div>
-            <label className="block text-sm font-medium text-brand-dark mb-1">Título</label>
-            <input
-              type="text"
-              value={about.title}
-              onChange={(e) => setAbout({ ...about, title: e.target.value })}
-              className="w-full border border-brand-muted rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-brand-pink"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-brand-dark mb-1">Primer párrafo</label>
-            <textarea
-              rows={3}
-              value={about.paragraph1}
-              onChange={(e) => setAbout({ ...about, paragraph1: e.target.value })}
-              className="w-full border border-brand-muted rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-brand-pink resize-none"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-brand-dark mb-1">Segundo párrafo</label>
-            <textarea
-              rows={3}
-              value={about.paragraph2}
-              onChange={(e) => setAbout({ ...about, paragraph2: e.target.value })}
-              className="w-full border border-brand-muted rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-brand-pink resize-none"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-brand-dark mb-2">
-              Imágenes (4 fotos para el collage)
-            </label>
-            <div className="grid grid-cols-4 gap-2">
-              {about.images.map((url, idx) => (
-                <div
-                  key={idx}
-                  className="relative aspect-square rounded-xl overflow-hidden border border-brand-muted bg-brand-muted/20 group"
-                >
-                  {url ? (
-                    <>
-                      <Image src={url} alt={`Foto ${idx + 1}`} fill className="object-cover" sizes="100px" />
-                      {/* Siempre visibles (en el teléfono no hay "hover") */}
-                      <div className="absolute inset-x-0 bottom-0 p-1 bg-gradient-to-t from-black/50 to-transparent flex items-center justify-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => fileRefs[idx].current?.click()}
-                          className="p-1.5 bg-white rounded-lg"
-                        >
-                          <Upload className="w-3.5 h-3.5 text-brand-dark" />
-                        </button>
-                        <Button
-                          type="button"
-                          size="icon-sm"
-                          variant="destructive"
-                          className="rounded-lg"
-                          title="Eliminar foto"
-                          aria-label={`Eliminar foto ${idx + 1}`}
-                          onClick={() => removeImage(idx)}
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </Button>
-                      </div>
-                    </>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => fileRefs[idx].current?.click()}
-                      disabled={uploadingIdx === idx}
-                      className="absolute inset-0 flex flex-col items-center justify-center gap-1 hover:bg-brand-pink/5 transition-colors"
-                    >
-                      {uploadingIdx === idx ? (
-                        <Loader2 className="w-5 h-5 animate-spin text-brand-pink" />
-                      ) : (
-                        <>
-                          <Upload className="w-4 h-4 text-brand-dark/30" />
-                          <span className="text-[10px] text-brand-dark/40">{idx + 1}</span>
-                        </>
-                      )}
-                    </button>
-                  )}
-                  <input
-                    ref={fileRefs[idx]}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,image/gif"
-                    className="hidden"
-                    onChange={(e) => handleImageUpload(e, idx)}
-                  />
-                </div>
-              ))}
-            </div>
-            <p className="text-xs text-brand-dark/40 mt-1.5">
-              Si no subís imágenes, se usan las predeterminadas del sistema.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3 pt-1">
-            <Button type="submit" disabled={savingAbout} className="flex-1">
-              {savingAbout ? "Guardando..." : "Guardar sección Nosotros"}
-            </Button>
-            {savedAbout && (
-              <span className="flex items-center gap-1.5 text-sm text-emerald-600 font-medium">
-                <Check className="w-4 h-4" /> Guardado
-              </span>
-            )}
-          </div>
-        </section>
-      </form>
-
-      </>}
-
-      {/* ── TAB: PRODUCTOS ── Textos de la sección + categorías ──────── */}
-      {activeTab === "productos" && <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-
-      {/* ── Textos de la sección de productos ─────────────────────────── */}
-      <form onSubmit={handleSaveProductsText}>
-        <section className="bg-white rounded-2xl border border-brand-muted p-4 sm:p-6 space-y-4">
-          <div>
-            <h2 className="font-semibold text-brand-dark text-lg">Textos de la sección de productos</h2>
-            <p className="text-sm text-brand-dark/50 mt-0.5">
-              El encabezado que ven tus clientes sobre tus productos. Lo que dejes vacío usa el texto de ejemplo.
-            </p>
-          </div>
-
-          {([
-            { key: "eyebrow", label: "Rótulo", help: "Texto pequeño en mayúsculas sobre el título." },
-            { key: "title", label: "Título", help: "Primera parte del título." },
-            { key: "highlight", label: "Parte destacada", help: "Final del título, en el color de tu marca." },
-            { key: "description", label: "Descripción", help: "Frase corta debajo del título." },
-            { key: "badge", label: "Etiqueta (opcional)", help: "Por ejemplo \"📦 Pedidos por encargo\". Si la dejás vacía no se muestra." },
-          ] as { key: keyof ProductsSectionText; label: string; help: string }[]).map((f) => (
-            <div key={f.key}>
-              <label htmlFor={`productos-${f.key}`} className="block text-sm font-medium text-brand-dark mb-1">{f.label}</label>
-              <input
-                id={`productos-${f.key}`}
-                type="text"
-                maxLength={PRODUCTS_SECTION_LIMITS[f.key]}
-                value={productsText[f.key]}
-                onChange={(e) => setProductsText((prev) => ({ ...prev, [f.key]: e.target.value }))}
-                placeholder={PRODUCTS_SECTION_FALLBACK[f.key] || "Sin etiqueta"}
-                className="w-full px-3 py-2 text-sm border border-brand-muted rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-pink/30 placeholder:text-brand-dark/25"
-              />
-              <p className="text-xs text-brand-dark/40 mt-1">{f.help}</p>
-            </div>
-          ))}
-
-          {/* Vista previa con los mismos textos que va a mostrar la tienda */}
-          {(() => {
-            const preview = productsSectionForDisplay(productsText);
-            return (
-              <div className="rounded-xl border border-dashed border-brand-muted bg-brand-muted/20 px-4 py-5 text-center">
-                <p className="text-[10px] font-semibold text-brand-dark/40 uppercase tracking-wide mb-2">Vista previa</p>
-                <p className="text-xs font-semibold text-brand-pink uppercase tracking-widest">{preview.eyebrow}</p>
-                <p className="font-brand text-xl font-bold text-brand-dark mt-1">
-                  {preview.title}{preview.title && preview.highlight && " "}
-                  {preview.highlight && <span className="gradient-text">{preview.highlight}</span>}
-                </p>
-                {preview.badge && (
-                  <span className="inline-block mt-2 px-2.5 py-1 rounded-full bg-brand-pink/10 text-brand-pink border border-brand-pink/20 text-xs font-semibold">
-                    {preview.badge}
-                  </span>
-                )}
-                <p className="text-xs text-brand-dark/60 mt-2">{preview.description}</p>
-              </div>
-            );
-          })()}
-
-          {productsTextError && (
-            <p className="text-red-600 text-sm bg-red-50 border border-red-200 rounded-xl px-3 py-2">{productsTextError}</p>
-          )}
-          <div className="flex items-center gap-3 pt-1">
-            <Button type="submit" disabled={savingProductsText} className="flex-1">
-              {savingProductsText ? "Guardando..." : "Guardar textos"}
-            </Button>
-            {savedProductsText && (
-              <span className="flex items-center gap-1.5 text-sm text-emerald-600 font-medium">
-                <Check className="w-4 h-4" /> Guardado
-              </span>
-            )}
-          </div>
-        </section>
-      </form>
+      {/* ── TAB: PRODUCTOS ── Secciones y orden de las categorías ─────── */}
+      {activeTab === "productos" && <div className="max-w-2xl">
 
       <div className="space-y-6">
       <SectionsManager
@@ -1814,293 +1119,6 @@ export default function ConfiguracionPage() {
       </div>
 
       </div>}
-
-      {/* ── TAB: MENÚ ── Configuración del menú público ─────────────── */}
-      {activeTab === "menu" && <>
-
-      {/* ── Menú público ────────────────────────────────────────────── */}
-      <form onSubmit={handleSaveMenuConfig}>
-        <section className="bg-white rounded-2xl border border-brand-muted p-4 sm:p-6 space-y-6">
-          <div>
-            <h2 className="font-semibold text-brand-dark text-lg">Menú público de productos</h2>
-            <p className="text-sm text-brand-dark/50 mt-0.5">
-              Configurá cómo se ve la página{" "}
-              <span className="font-mono text-brand-pink">/{"{tu-tienda}"}/menu</span> para tus clientes.
-            </p>
-          </div>
-
-          {/* Título */}
-          <div>
-            <label className="block text-sm font-medium text-brand-dark mb-1">
-              Título del menú
-            </label>
-            <input
-              type="text"
-              maxLength={120}
-              placeholder="Ej: Nuestro menú"
-              value={menuConfig.title}
-              onChange={(e) => setMenuConfig((prev) => ({ ...prev, title: e.target.value }))}
-              className="w-full border border-brand-muted rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-brand-pink"
-            />
-          </div>
-
-          {/* Descripción */}
-          <div>
-            <label className="block text-sm font-medium text-brand-dark mb-1">
-              Descripción del menú
-            </label>
-            <textarea
-              maxLength={300}
-              rows={2}
-              placeholder="Ej: Productos frescos preparados con amor cada día."
-              value={menuConfig.description}
-              onChange={(e) => setMenuConfig((prev) => ({ ...prev, description: e.target.value }))}
-              className="w-full border border-brand-muted rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-brand-pink resize-none"
-            />
-          </div>
-
-          {/* Tipografía */}
-          <div>
-            <label className="block text-sm font-medium text-brand-dark mb-3">
-              Tipografía del menú
-            </label>
-            <div className="grid grid-cols-1 gap-2">
-              {FONT_OPTIONS.map(({ key, label, css }) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setMenuConfig((prev) => ({ ...prev, fontFamily: key }))}
-                  className={`flex items-center justify-between px-4 py-2.5 rounded-xl border-2 transition-all text-left ${
-                    menuConfig.fontFamily === key
-                      ? "border-brand-pink bg-brand-pink/10"
-                      : "border-brand-muted hover:border-brand-pink/40"
-                  }`}
-                >
-                  <span
-                    className="text-sm font-medium text-brand-dark"
-                    style={{ fontFamily: css }}
-                  >
-                    {label}
-                  </span>
-                  <span className="text-xs text-brand-dark/40" style={{ fontFamily: css }}>
-                    Aa Bb Cc
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Columnas */}
-          <div>
-            <label className="block text-sm font-medium text-brand-dark mb-3">
-              Columnas por fila
-            </label>
-            <div className="flex gap-2">
-              {([1, 2, 3] as const).map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  onClick={() => setMenuConfig((prev) => ({ ...prev, columns: n }))}
-                  className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all ${
-                    menuConfig.columns === n
-                      ? "border-brand-pink bg-brand-pink/10 text-brand-pink"
-                      : "border-brand-muted text-brand-dark/50 hover:border-brand-pink/40"
-                  }`}
-                >
-                  {n} {n === 1 ? "columna" : "columnas"}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Toggles */}
-          <div className="space-y-3">
-            <label className="block text-sm font-medium text-brand-dark mb-1">
-              Mostrar en cada producto
-            </label>
-            {(
-              [
-                { key: "showImage", label: "Imagen del producto" },
-                { key: "showPrice", label: "Precio" },
-              ] as { key: keyof Pick<MenuConfigData, "showImage" | "showPrice">; label: string }[]
-            ).map(({ key, label }) => (
-              <label
-                key={key}
-                className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl border border-brand-muted cursor-pointer hover:bg-brand-muted/20 transition-colors"
-              >
-                <span className="text-sm text-brand-dark">{label}</span>
-                <div className="relative">
-                  <input
-                    type="checkbox"
-                    className="sr-only"
-                    checked={menuConfig[key]}
-                    onChange={(e) => setMenuConfig((prev) => ({ ...prev, [key]: e.target.checked }))}
-                  />
-                  <div
-                    className={`w-10 h-5 rounded-full transition-colors ${
-                      menuConfig[key] ? "bg-brand-pink" : "bg-gray-200"
-                    }`}
-                  />
-                  <div
-                    className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${
-                      menuConfig[key] ? "translate-x-5" : "translate-x-0"
-                    }`}
-                  />
-                </div>
-              </label>
-            ))}
-          </div>
-
-          {/* Paleta de colores del menú */}
-          <div>
-            <label className="block text-sm font-medium text-brand-dark mb-1">
-              Paleta de colores del menú
-            </label>
-            <p className="text-xs text-brand-dark/40 mb-3">
-              Si dejás un color sin definir, se usa el color del tema principal de tu tienda.
-            </p>
-            <div className="grid grid-cols-3 gap-4">
-              {(
-                [
-                  { key: "primaryColor",   label: "Principal" },
-                  { key: "secondaryColor", label: "Secundario" },
-                  { key: "accentColor",    label: "Acento" },
-                ] as { key: keyof Pick<MenuConfigData, "primaryColor" | "secondaryColor" | "accentColor">; label: string }[]
-              ).map(({ key, label }) => (
-                <div key={key} className="flex flex-col items-center gap-2">
-                  <div
-                    className="relative w-12 h-12 rounded-xl border-2 border-brand-muted shadow-sm cursor-pointer hover:shadow-md transition-shadow"
-                    style={{ backgroundColor: menuConfig[key] || "#e5e7eb" }}
-                  >
-                    <input
-                      type="color"
-                      value={menuConfig[key] || "#6366f1"}
-                      onChange={(e) => setMenuConfig((prev) => ({ ...prev, [key]: e.target.value }))}
-                      className="absolute inset-0 w-full h-full cursor-pointer opacity-0 z-10"
-                    />
-                  </div>
-                  <span className="text-xs text-brand-dark/60 font-medium">{label}</span>
-                  <div className="flex items-center gap-1">
-                    <span className="text-xs text-brand-dark/40 font-mono">
-                      {menuConfig[key] || "—"}
-                    </span>
-                    {menuConfig[key] && (
-                      <button
-                        type="button"
-                        onClick={() => setMenuConfig((prev) => ({ ...prev, [key]: "" }))}
-                        className="text-brand-dark/30 hover:text-red-400 transition-colors"
-                        title="Usar color del tema"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Imagen de fondo */}
-          <div>
-            <label className="block text-sm font-medium text-brand-dark mb-3">
-              Imagen de fondo del menú
-            </label>
-            <input
-              ref={menuBgFileRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
-              className="hidden"
-              onChange={handleMenuBgUpload}
-            />
-            {menuConfig.bgImageUrl ? (
-              <div className="flex items-center gap-4">
-                <div className="relative w-20 h-14 rounded-xl overflow-hidden border-2 border-brand-muted shadow-sm shrink-0">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={menuConfig.bgImageUrl}
-                    alt="Fondo del menú"
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                <div className="flex flex-col gap-2">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => menuBgFileRef.current?.click()}
-                    disabled={uploadingMenuBg}
-                  >
-                    {uploadingMenuBg ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-                    Cambiar imagen
-                  </Button>
-                  <Button type="button" variant="destructive" size="sm" onClick={handleRemoveMenuBg}>
-                    <Trash2 className="w-4 h-4" />
-                    Eliminar fondo
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => menuBgFileRef.current?.click()}
-                disabled={uploadingMenuBg}
-                className="w-full border-2 border-dashed border-brand-muted rounded-xl p-5 flex flex-col items-center gap-2 hover:border-brand-pink/40 hover:bg-brand-pink/5 transition-all"
-              >
-                {uploadingMenuBg ? (
-                  <Loader2 className="w-6 h-6 animate-spin text-brand-pink" />
-                ) : (
-                  <>
-                    <Upload className="w-6 h-6 text-brand-dark/30" />
-                    <span className="text-sm text-brand-dark/40">Subir imagen de fondo</span>
-                    <span className="text-xs text-brand-dark/30">JPG, PNG, WebP — máx 5 MB</span>
-                  </>
-                )}
-              </button>
-            )}
-          </div>
-
-          {/* Difuminado del fondo */}
-          <div className={menuConfig.bgImageUrl ? "" : "opacity-40 pointer-events-none"}>
-            <div className="flex items-center justify-between mb-2">
-              <label className="block text-sm font-medium text-brand-dark">
-                Difuminado del fondo
-              </label>
-              <span className="text-sm font-semibold text-brand-pink tabular-nums">
-                {menuConfig.bgBlur}%
-              </span>
-            </div>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              step={1}
-              value={menuConfig.bgBlur}
-              onChange={(e) =>
-                setMenuConfig((prev) => ({ ...prev, bgBlur: Number(e.target.value) }))
-              }
-              className="w-full h-2 rounded-full appearance-none cursor-pointer"
-              style={{
-                background: `linear-gradient(to right, var(--color-brand-pink) 0%, var(--color-brand-pink) ${menuConfig.bgBlur}%, #e5e7eb ${menuConfig.bgBlur}%, #e5e7eb 100%)`,
-              }}
-            />
-            <div className="flex justify-between text-xs text-brand-dark/30 mt-1">
-              <span>Sin difuminar</span>
-              <span>Muy difuminado</span>
-            </div>
-          </div>
-
-          <Button type="submit" disabled={savingMenu} className="w-full sm:w-auto">
-            {savingMenu ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : savedMenu ? (
-              <Check className="w-4 h-4" />
-            ) : null}
-            {savedMenu ? "¡Guardado!" : "Guardar configuración del menú"}
-          </Button>
-        </section>
-      </form>
-
-      </>}
 
       {/* ── TAB: TICKET ── Ticket electrónico ───────────────────────── */}
       {activeTab === "ticket" && showPos && <div className="grid grid-cols-1 xl:grid-cols-5 gap-6 items-start">

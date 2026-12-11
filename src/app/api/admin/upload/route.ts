@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
 
     // Carpeta destino (solo valores permitidos)
     const folderParam = request.nextUrl.searchParams.get("folder") ?? "products";
-    const folder = ["products", "billing", "about", "hero", "logo", "menu", "planilla"].includes(folderParam) ? folderParam : "products";
+    const folder = ["products", "billing", "about", "hero", "logo", "menu", "planilla", "pagina"].includes(folderParam) ? folderParam : "products";
 
     // Validar tipo de archivo. Solo "planilla" admite PDF, porque ahí se guardan los
     // comprobantes de pago; en el resto del panel un PDF no tiene dónde mostrarse.
