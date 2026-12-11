@@ -35,9 +35,10 @@ export async function POST(request: NextRequest) {
 
   const fromOpening = body.source === "apertura";
   if (fromOpening) {
-    const added = cashSession.deposits
+    const deposits = cashSession.deposits as { amount?: number; source?: string }[];
+    const added = deposits
       .filter((d) => d.source === "apertura")
-      .reduce((s, d) => s + (d.amount ?? 0), 0);
+      .reduce((sum, d) => sum + (d.amount ?? 0), 0);
     const pending = Math.max(0, (cashSession.openingDifference ?? 0) - added);
     if (pending <= 0) {
       return NextResponse.json({ error: "El sobrante de la apertura ya se sumó" }, { status: 409 });
