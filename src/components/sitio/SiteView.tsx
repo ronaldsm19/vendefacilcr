@@ -4,6 +4,7 @@ import {
   type SiteData, type SitePage, type SiteTab,
 } from "@/lib/sitePage";
 import { siteHost } from "@/lib/site";
+import { ENNEA_COLORS, EnneaMark } from "@/components/brand/EnneaMark";
 import FeaturedGrid from "./FeaturedGrid";
 import MenuView from "./MenuView";
 import SiteImg from "./SiteImg";
@@ -98,12 +99,15 @@ export default function SiteView({ data, tabId, base }: { data: SiteData; tabId:
                 ))}
               </nav>
             )}
-            <p>
-              Página hecha con{" "}
-              <a href={`https://${siteHost()}`} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "underline" }}>Ennea</a>
-            </p>
           </div>
         </footer>
+
+        {/* La firma de Ennea: una franja delgada con sus colores, aparte de los del negocio. */}
+        <a className="st-ennea" href={`https://${siteHost()}`} target="_blank" rel="noopener noreferrer">
+          <span>Página hecha con</span>
+          <EnneaMark size={22} dome={ENNEA_COLORS.ivory} />
+          <b>Ennea</b>
+        </a>
       </div>
     </div>
   );

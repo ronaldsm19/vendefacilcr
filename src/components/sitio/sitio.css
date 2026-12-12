@@ -93,6 +93,12 @@
 .st-foot nav{display:flex;gap:6px 18px;justify-content:center;flex-wrap:wrap;margin:10px 0 12px}
 .st-foot nav a{text-decoration:underline;text-decoration-color:var(--linea);text-underline-offset:3px}
 .st-foot nav a:hover{color:var(--ink)}
+.st-foot nav:last-child{margin-bottom:0}
+/* Firma de Ennea: sus colores (azul marino, marfil y latón), fijos en todos los estilos */
+.st-root a.st-ennea{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 16px;background:#15223B;border-top:2px solid #B8902F;color:#F6F1E6;font-size:12px;line-height:1}
+.st-root a.st-ennea span{opacity:.72}
+.st-root a.st-ennea b{color:#F6F1E6;font-family:var(--font-fraunces),Georgia,serif;font-weight:500;font-size:17px;letter-spacing:-.01em;margin-left:-2px}
+.st-root a.st-ennea:hover b{color:#E2C16B}
 
 /* Menú */
 .st-platos{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:18px;align-items:start}
