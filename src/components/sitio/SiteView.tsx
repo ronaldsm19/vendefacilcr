@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import {
-  formatWhatsapp, paragraphs, readableOn, visibleTabs, whatsappLink,
+  HOME_FALLBACK_TITLE, formatWhatsapp, homeProducts, paragraphs, readableOn, visibleTabs, whatsappLink,
   type SiteData, type SitePage, type SiteTab,
 } from "@/lib/sitePage";
 import { siteHost } from "@/lib/site";
@@ -13,12 +13,6 @@ import { fraunces } from "./fonts";
 import "./sitio.css";
 
 const MAX_FEATURED = 8;
-
-/** Cuántas tarjetas mostrar para llenar filas de 4 (2 en celular) sin dejar una sola al final. */
-export function fullRows(count: number, max: number): number {
-  const n = Math.min(count, max);
-  return n >= 4 ? n - (n % 4) : n;
-}
 
 /**
  * La página pública de un negocio, completa: cabecera con pestañas, la vista de la pestaña pedida
@@ -122,8 +116,7 @@ function Home({ data, base, tabs }: { data: SiteData; base: string; tabs: SiteTa
   const menuTab = tabs.find((t) => t.kind === "menu");
   const highlight = tabs.find((t) => t.id === site.highlightTabId);
   const storyTab = highlight ?? tabs.find((t) => t.kind === "historia");
-  const allFeatured = data.products.filter((p) => p.featured);
-  const featured = allFeatured.slice(0, fullRows(allFeatured.length, MAX_FEATURED));
+  const { items: featured, fallback: noFeatured } = homeProducts(data.products, MAX_FEATURED);
   const values = site.values.filter((v) => v.title);
 
   const blocks: Record<string, ReactNode> = {
@@ -160,7 +153,7 @@ function Home({ data, base, tabs }: { data: SiteData; base: string; tabs: SiteTa
     destacados: featured.length > 0 && (
       <section key="destacados" className="st-blo">
         <div className="st-w">
-          <h2>{site.featuredTitle}</h2>
+          <h2>{noFeatured ? HOME_FALLBACK_TITLE : site.featuredTitle}</h2>
           <FeaturedGrid products={featured} business={business} />
           {menuTab && (
             <div style={{ marginTop: 26 }}>
