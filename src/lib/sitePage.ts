@@ -390,3 +390,24 @@ export interface SiteData {
   products: SiteProduct[];
   groups: SiteMenuGroup[];
 }
+
+/** Cuántas tarjetas mostrar para llenar filas de 4 (2 en celular) sin dejar una sola al final. */
+export function fullRows(count: number, max: number): number {
+  const n = Math.min(count, max);
+  return n >= 4 ? n - (n % 4) : n;
+}
+
+/** Título del bloque de productos del inicio cuando el negocio todavía no marcó destacados. */
+export const HOME_FALLBACK_TITLE = "Algunos de nuestros productos";
+
+/**
+ * Los productos del bloque del inicio: los destacados del negocio y, si todavía no marcó ninguno, algunos
+ * con foto (cada foto una sola vez) para que el inicio no quede vacío. `fallback` dice cuál de los dos fue.
+ */
+export function homeProducts<T extends { featured: boolean; image: string }>(products: T[], max: number): { items: T[]; fallback: boolean } {
+  const featured = products.filter((p) => p.featured);
+  if (featured.length > 0) return { items: featured.slice(0, fullRows(featured.length, max)), fallback: false };
+  const seen = new Set<string>();
+  const withPhoto = products.filter((p) => p.image && !seen.has(p.image) && seen.add(p.image));
+  return { items: withPhoto.slice(0, fullRows(withPhoto.length, max)), fallback: true };
+}

@@ -1,7 +1,7 @@
 // Prueba sin dependencias: `node --experimental-strip-types src/lib/sitePage.test.ts` (Node 22+).
 // Configuración de la página pública de cada negocio: validación, valores iniciales y direcciones.
 import {
-  SITE_BLOCK_IDS, SITE_LIMITS, defaultSite, formatWhatsapp, isHttpUrl, paragraphs, readSite, readableOn,
+  SITE_BLOCK_IDS, SITE_LIMITS, defaultSite, formatWhatsapp, fullRows, homeProducts, isHttpUrl, paragraphs, readSite, readableOn,
   tabHref, tabIdFromName, visibleTabs,
 } from './sitePage.ts';
 
@@ -96,6 +96,16 @@ eq('isHttpUrl', [isHttpUrl('https://a.b/c'), isHttpUrl('http://a.b'), isHttpUrl(
 eq('párrafos', paragraphs('Uno\n\nDos\nTres\n\n\n'), ['Uno', 'Dos', 'Tres']);
 eq('texto legible sobre el color', [readableOn('#14532D'), readableOn('#FFD166'), readableOn('#FFFFFF')], ['#FFFFFF', '#1F1A17', '#1F1A17']);
 eq('WhatsApp con formato', [formatWhatsapp('50688001234'), formatWhatsapp('14155550100')], ['+506 8800-1234', '+14155550100']);
+
+// ── Productos del inicio ──
+const prod = (id: string, featured: boolean, image: string) => ({ id, featured, image });
+eq('filas completas: 5 → 4, 9 → 8, 3 → 3', [fullRows(5, 8), fullRows(9, 8), fullRows(3, 8)], [4, 8, 3]);
+eq('con destacados: solo esos, aunque no tengan foto', homeProducts([prod('a', true, ''), prod('b', false, 'x.jpg'), prod('c', true, 'y.jpg')], 8),
+  { items: [prod('a', true, ''), prod('c', true, 'y.jpg')], fallback: false });
+eq('sin destacados: los que tienen foto, cada foto una vez', homeProducts([prod('a', false, ''), prod('b', false, 'x.jpg'), prod('c', false, 'x.jpg'), prod('d', false, 'y.jpg')], 8),
+  { items: [prod('b', false, 'x.jpg'), prod('d', false, 'y.jpg')], fallback: true });
+eq('sin destacados y con muchas fotos: filas completas', homeProducts(Array.from({ length: 11 }, (_, i) => prod(String(i), false, `${i}.jpg`)), 8).items.length, 8);
+eq('sin destacados ni fotos: nada', homeProducts([prod('a', false, '')], 8), { items: [], fallback: true });
 
 if (failed) {
   console.log(`\n${failed} fallo(s)`);

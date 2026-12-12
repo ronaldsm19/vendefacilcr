@@ -333,7 +333,7 @@ export default function SiteEditor({ slug }: { slug: string }) {
                       </div>
                     ))}
                   </Sub>
-                  <Sub title="Productos destacados" hint={featuredCount > 0 ? `Se muestran los ${featuredCount} productos que marcaste como destacados en Productos.` : "Todavía no hay productos destacados: marcá algunos en Productos para que aparezcan aquí."}>
+                  <Sub title="Productos destacados" hint={featuredCount > 0 ? `Se muestran los ${featuredCount} productos que marcaste como destacados en Productos.` : "Todavía no hay productos destacados: mientras tanto salen algunos con foto, con el título «Algunos de nuestros productos». Marcá los tuyos en Productos para elegir cuáles van aquí."}>
                     <Field label="Título del bloque" value={site.featuredTitle} max={SITE_LIMITS.valueTitle} onChange={(v) => patch((s) => ({ ...s, featuredTitle: v }))} />
                   </Sub>
                   <Sub title="Destacar una pestaña" hint="Un bloque con foto que invita a entrar a esa pestaña.">
