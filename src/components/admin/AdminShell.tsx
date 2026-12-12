@@ -14,6 +14,7 @@ import TenantNotices from "@/components/admin/TenantNotices";
 import HelpButton from "@/components/admin/help/HelpButton";
 import { AdminSessionProvider, type AdminSession } from "@/components/admin/SessionContext";
 import { PendingComandasProvider, usePendingComandas } from "@/components/admin/PendingComandasContext";
+import { useCashCloseDraftPending } from "@/components/admin/useCashCloseDraftPending";
 import SessionExpiredDialog from "@/components/admin/SessionExpiredDialog";
 import SuspendedScreen from "@/components/admin/SuspendedScreen";
 import type { SuspensionNotice } from "@/lib/suspension";
@@ -70,12 +71,18 @@ const DEFAULT_BRANDING: TenantBranding = {
  * provider que monta AdminShell.
  */
 function MobileMenuButton({ onOpen }: { onOpen: () => void }) {
-  const { badgeCount } = usePendingComandas();
+  const { badgeCount: comandasCount } = usePendingComandas();
+  const tenantSlug = usePathname().split("/")[1] ?? "";
+  // El cierre de caja a medio llenar cuenta como uno más: si no, en el teléfono no se ve.
+  const closeDraft = useCashCloseDraftPending(tenantSlug);
+  const badgeCount = comandasCount + (closeDraft ? 1 : 0);
   return (
     <button
       onClick={onOpen}
       className="relative p-1.5 rounded-lg text-white/60 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-      aria-label={badgeCount > 0 ? `Abrir menú · ${badgeCount} comandas pendientes de cobrar` : "Abrir menú"}
+      aria-label={badgeCount > 0
+        ? `Abrir menú · ${[comandasCount > 0 ? `${comandasCount} comandas pendientes de cobrar` : "", closeDraft ? "un cierre de caja a medio llenar" : ""].filter(Boolean).join(" y ")}`
+        : "Abrir menú"}
     >
       <Menu className="w-5 h-5" />
       {badgeCount > 0 && (

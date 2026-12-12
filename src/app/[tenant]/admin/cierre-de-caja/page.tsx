@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { useParams } from "next/navigation";
+import { readCashCloseDraft, saveCashCloseDraft, clearCashCloseDraft } from "@/lib/cashCloseDraft";
 import { Loader2, Printer, Check, RefreshCw, Pencil, CreditCard, Smartphone, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cashCloseTicket, DEFAULT_TICKET_CONFIG, type TicketConfigData } from "@/lib/ticket";
@@ -193,6 +195,12 @@ export default function CierreDeCajaPage() {
   const [correctingOpening, setCorrectingOpening] = useState(false);
   const [editingCloseId, setEditingCloseId] = useState<string | null>(null);
   const [closeError, setCloseError]         = useState("");
+  // Borrador del cierre: lo escrito se guarda en este navegador para que salir a otra sección y
+  // volver no lo borre. draftFor = la caja abierta cuyo borrador ya se cargó (antes no se guarda nada,
+  // para no pisar el borrador con el formulario vacío del primer render).
+  const { tenant: tenantSlug } = useParams<{ tenant: string }>();
+  const [draftFor, setDraftFor]             = useState<string | null>(null);
+  const [draftRestoredAt, setDraftRestoredAt] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     const [todayRes, closesRes, meRes, sessionRes] = await Promise.all([
@@ -269,6 +277,43 @@ export default function CierreDeCajaPage() {
     : "";
 
   const defaultCashLeft = withdrawalsList.length > 0 ? withdrawalsList[withdrawalsList.length - 1].leftAmount : totalContado;
+
+  // Al tener la caja abierta: recupera el cierre que se estaba llenando (si es de esta misma caja).
+  const openSessionId = session.open?._id ?? null;
+  useEffect(() => {
+    if (loading) return;
+    if (!openSessionId || closedToday) {
+      if (!openSessionId && !closedToday) return; // todavía sin caja abierta: no hay qué recuperar
+      clearCashCloseDraft(tenantSlug);
+      setDraftFor(null);
+      return;
+    }
+    if (draftFor === openSessionId) return;
+    const draft = readCashCloseDraft(tenantSlug);
+    if (draft && draft.sessionId === openSessionId) {
+      setCounts({ ...Object.fromEntries(DENOMS.map((d) => [d.valor, 0])), ...Object.fromEntries(Object.entries(draft.counts).map(([k, v]) => [Number(k), Math.max(0, Number(v) || 0)])) });
+      setCashLeft(draft.cashLeft);
+      setCashLeftTouched(draft.cashLeftTouched);
+      setNotes(draft.notes);
+      setCardReported(draft.cardReported);
+      setCardNote(draft.cardNote);
+      setSinpeReported(draft.sinpeReported);
+      setSinpeNote(draft.sinpeNote);
+      setDraftRestoredAt(draft.savedAt);
+    } else if (draft) {
+      clearCashCloseDraft(tenantSlug); // de una caja anterior
+    }
+    setDraftFor(openSessionId);
+  }, [loading, openSessionId, closedToday, draftFor, tenantSlug]);
+
+  // Mientras se llena, se guarda en cada cambio.
+  useEffect(() => {
+    if (!openSessionId || closedToday || draftFor !== openSessionId) return;
+    saveCashCloseDraft(tenantSlug, {
+      sessionId: openSessionId, counts, cashLeft, cashLeftTouched, notes,
+      cardReported, cardNote, sinpeReported, sinpeNote,
+    });
+  }, [openSessionId, closedToday, draftFor, tenantSlug, counts, cashLeft, cashLeftTouched, notes, cardReported, cardNote, sinpeReported, sinpeNote]);
 
   useEffect(() => {
     if (!cashLeftTouched) setCashLeft(defaultCashLeft);
@@ -409,6 +454,18 @@ export default function CierreDeCajaPage() {
     }
   }
 
+  function discardDraft() {
+    clearCashCloseDraft(tenantSlug);
+    setDraftRestoredAt(null);
+    setCounts(Object.fromEntries(DENOMS.map((d) => [d.valor, 0])));
+    setNotes("");
+    setCardReported("");
+    setCardNote("");
+    setSinpeReported("");
+    setSinpeNote("");
+    setCashLeftTouched(false);
+  }
+
   async function handleClose() {
     if (!today || !closeReady) return;
     if (cashLeft === 0 && (totalContado > 0 || efectivoEsperado > 0)
@@ -455,6 +512,8 @@ export default function CierreDeCajaPage() {
         if (data.code === "OPENING_CHANGED") await loadData();
         return;
       }
+      clearCashCloseDraft(tenantSlug);
+      setDraftRestoredAt(null);
       setCounts(Object.fromEntries(DENOMS.map((d) => [d.valor, 0])));
       setNotes("");
       setCardReported("");
@@ -899,6 +958,22 @@ export default function CierreDeCajaPage() {
                     </p>
                   </div>
                 </div>
+                {draftRestoredAt && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-sky-50 border border-sky-200 px-3 py-2 text-xs text-sky-800">
+                    <span>
+                      Seguís con el cierre que dejaste a medias (guardado a las{" "}
+                      {new Date(draftRestoredAt).toLocaleTimeString("es-CR", { hour: "numeric", minute: "2-digit", timeZone: "America/Costa_Rica" })}).
+                    </span>
+                    <button type="button" onClick={discardDraft} className="font-semibold underline underline-offset-2">
+                      Empezar de cero
+                    </button>
+                  </div>
+                )}
+                {!draftRestoredAt && (
+                  <p className="text-[11px] text-brand-dark/45">
+                    Lo que vas contando se guarda solo: podés salir a otra sección y volver sin perderlo.
+                  </p>
+                )}
 
                 {/* Cuadrícula compacta: monedas | billetes */}
                 <div className="grid grid-cols-2 gap-x-4 gap-y-0">
@@ -1162,7 +1237,7 @@ export default function CierreDeCajaPage() {
                       className="w-full border border-brand-muted rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:border-brand-pink"
                     />
                     <p className="text-[10px] text-brand-dark/40 mt-0.5">El efectivo que queda en la caja: con esto arranca mañana</p>
-                    {cashLeft === 0 && (totalContado > 0 || efectivoEsperado > 0) && (
+                    {cashLeft === 0 && totalContado > 0 && (
                       <p className="text-[10px] font-medium text-red-600 mt-0.5">
                         Mañana la caja va a arrancar en ₡0. Si queda plata en la caja, poné cuánto: si no, mañana el cierre no cuadra.
                       </p>

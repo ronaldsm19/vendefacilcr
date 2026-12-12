@@ -7,6 +7,7 @@ import { ChevronDown, ChevronsUpDown, Lock, LogOut, MessageCircleQuestion, Searc
 import { ROLE_LABELS, type Role, type Feature } from "@/lib/permissions";
 import { PLAN_LABELS } from "@/lib/billing";
 import { usePendingComandas } from "@/components/admin/PendingComandasContext";
+import { useCashCloseDraftPending } from "@/components/admin/useCashCloseDraftPending";
 import { EnneaMark } from "@/components/brand/EnneaMark";
 import { waLink } from "@/lib/contacto";
 import { isActiveItem, visibleNav, type VisibleGroup, type VisibleItem } from "@/lib/adminNav";
@@ -64,6 +65,7 @@ export default function AdminSidebar({
 
   const { badgeCount: pendingComandas } = usePendingComandas();
   const [posCartCount, setPosCartCount] = useState(0);
+  const closeDraftPending = useCashCloseDraftPending(tenant);
 
   useEffect(() => {
     function readCount() {
@@ -168,6 +170,17 @@ export default function AdminSidebar({
           >
             {!active && <span className="absolute inset-0 rounded-full bg-amber-400 animate-ping opacity-40" />}
             <span className="relative">{pendingComandas}</span>
+          </span>
+        )}
+        {item.feature === "cierre-de-caja" && closeDraftPending && !locked && (
+          <span
+            title="Tenés un cierre de caja a medio llenar"
+            className={`relative text-xs font-bold rounded-full min-w-5 h-5 px-1.5 flex items-center justify-center shrink-0 ${
+              active ? "bg-white/25" : "bg-sky-400 text-brand-dark"
+            }`}
+          >
+            {!active && <span className="absolute inset-0 rounded-full bg-sky-400 animate-ping opacity-40" />}
+            <span className="relative">1</span>
           </span>
         )}
         {item.feature === "pos" && posCartCount > 0 && !locked && (
