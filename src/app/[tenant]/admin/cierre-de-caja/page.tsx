@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useParams } from "next/navigation";
-import { readCashCloseDraft, saveCashCloseDraft, clearCashCloseDraft } from "@/lib/cashCloseDraft";
+import { notifyCashCloseDraftChanged, draftHasContent, type CashCloseDraftFields } from "@/lib/cashCloseDraft";
 import { Loader2, Printer, Check, RefreshCw, Pencil, CreditCard, Smartphone, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cashCloseTicket, DEFAULT_TICKET_CONFIG, type TicketConfigData } from "@/lib/ticket";
@@ -102,6 +102,7 @@ interface CashCloseRow {
 }
 
 interface CashSessionData {
+  closeDraft?: (CashCloseDraftFields & { updatedAt: string; updatedBy?: string }) | null;
   _id: string;
   status: "open" | "closed";
   openedAt: string;
@@ -195,12 +196,16 @@ export default function CierreDeCajaPage() {
   const [correctingOpening, setCorrectingOpening] = useState(false);
   const [editingCloseId, setEditingCloseId] = useState<string | null>(null);
   const [closeError, setCloseError]         = useState("");
-  // Borrador del cierre: lo escrito se guarda en este navegador para que salir a otra sección y
-  // volver no lo borre. draftFor = la caja abierta cuyo borrador ya se cargó (antes no se guarda nada,
-  // para no pisar el borrador con el formulario vacío del primer render).
+  // Borrador del cierre: lo escrito se guarda en la caja abierta (servidor) para que salir a otra
+  // sección, recargar o seguir desde otra computadora no lo borre. draftFor = la caja cuyo borrador ya
+  // se cargó (antes no se guarda nada, para no pisarlo con el formulario vacío del primer render).
   const { tenant: tenantSlug } = useParams<{ tenant: string }>();
   const [draftFor, setDraftFor]             = useState<string | null>(null);
-  const [draftRestoredAt, setDraftRestoredAt] = useState<string | null>(null);
+  const [draftRestored, setDraftRestored]   = useState<{ at: string; by: string } | null>(null);
+  const [draftSaveState, setDraftSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const draftTimer   = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const draftPayload = useRef<{ sessionId: string; draft: CashCloseDraftFields } | null>(null);
+  const draftPending = useRef(false);
 
   const loadData = useCallback(async () => {
     const [todayRes, closesRes, meRes, sessionRes] = await Promise.all([
@@ -278,42 +283,86 @@ export default function CierreDeCajaPage() {
 
   const defaultCashLeft = withdrawalsList.length > 0 ? withdrawalsList[withdrawalsList.length - 1].leftAmount : totalContado;
 
-  // Al tener la caja abierta: recupera el cierre que se estaba llenando (si es de esta misma caja).
+  // Al tener la caja abierta: recupera el cierre que se estaba llenando en esta caja (desde
+  // cualquier computadora). Solo una vez por caja: las recargas de datos no pisan lo que se escribe.
   const openSessionId = session.open?._id ?? null;
+  const serverDraft = session.open?.closeDraft ?? null;
   useEffect(() => {
-    if (loading) return;
-    if (!openSessionId || closedToday) {
-      if (!openSessionId && !closedToday) return; // todavía sin caja abierta: no hay qué recuperar
-      clearCashCloseDraft(tenantSlug);
-      setDraftFor(null);
-      return;
-    }
-    if (draftFor === openSessionId) return;
-    const draft = readCashCloseDraft(tenantSlug);
-    if (draft && draft.sessionId === openSessionId) {
-      setCounts({ ...Object.fromEntries(DENOMS.map((d) => [d.valor, 0])), ...Object.fromEntries(Object.entries(draft.counts).map(([k, v]) => [Number(k), Math.max(0, Number(v) || 0)])) });
-      setCashLeft(draft.cashLeft);
-      setCashLeftTouched(draft.cashLeftTouched);
-      setNotes(draft.notes);
-      setCardReported(draft.cardReported);
-      setCardNote(draft.cardNote);
-      setSinpeReported(draft.sinpeReported);
-      setSinpeNote(draft.sinpeNote);
-      setDraftRestoredAt(draft.savedAt);
-    } else if (draft) {
-      clearCashCloseDraft(tenantSlug); // de una caja anterior
+    if (loading || !openSessionId || closedToday || draftFor === openSessionId) return;
+    // La versión anterior guardaba el borrador en el navegador: se limpia.
+    try { localStorage.removeItem(`cash_close_draft_${tenantSlug}`); } catch {}
+    if (serverDraft) {
+      setCounts({
+        ...Object.fromEntries(DENOMS.map((d) => [d.valor, 0])),
+        ...Object.fromEntries(Object.entries(serverDraft.counts ?? {}).map(([k, v]) => [Number(k), Math.max(0, Number(v) || 0)])),
+      });
+      setCashLeft(serverDraft.cashLeft ?? 0);
+      setCashLeftTouched(Boolean(serverDraft.cashLeftTouched));
+      setNotes(serverDraft.notes ?? "");
+      setCardReported(serverDraft.cardReported ?? "");
+      setCardNote(serverDraft.cardNote ?? "");
+      setSinpeReported(serverDraft.sinpeReported ?? "");
+      setSinpeNote(serverDraft.sinpeNote ?? "");
+      setDraftRestored({ at: serverDraft.updatedAt, by: serverDraft.updatedBy ?? "" });
+      draftPending.current = true;
     }
     setDraftFor(openSessionId);
-  }, [loading, openSessionId, closedToday, draftFor, tenantSlug]);
+  }, [loading, openSessionId, closedToday, draftFor, serverDraft, tenantSlug]);
 
-  // Mientras se llena, se guarda en cada cambio.
+  const flushDraft = useCallback(async (keepalive = false) => {
+    if (draftTimer.current) { clearTimeout(draftTimer.current); draftTimer.current = null; }
+    const payload = draftPayload.current;
+    if (!payload) return;
+    draftPayload.current = null;
+    if (!keepalive) setDraftSaveState("saving");
+    try {
+      const res = await fetch("/api/admin/cash-session/draft", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        keepalive,
+      });
+      if (keepalive) return;
+      if (!res.ok) { setDraftSaveState("error"); return; }
+      const data = await res.json().catch(() => ({}));
+      if (data.closed) { setDraftSaveState("idle"); return; }
+      setDraftSaveState("saved");
+      const nowPending = draftHasContent(payload.draft);
+      if (nowPending !== draftPending.current) {
+        draftPending.current = nowPending;
+        notifyCashCloseDraftChanged();
+      }
+    } catch {
+      if (!keepalive) {
+        // Sin conexión: se reintenta en el próximo cambio con lo último escrito.
+        draftPayload.current = draftPayload.current ?? payload;
+        setDraftSaveState("error");
+      }
+    }
+  }, []);
+
+  // Mientras se llena, se guarda en el servidor un momento después de dejar de escribir.
   useEffect(() => {
     if (!openSessionId || closedToday || draftFor !== openSessionId) return;
-    saveCashCloseDraft(tenantSlug, {
-      sessionId: openSessionId, counts, cashLeft, cashLeftTouched, notes,
-      cardReported, cardNote, sinpeReported, sinpeNote,
-    });
-  }, [openSessionId, closedToday, draftFor, tenantSlug, counts, cashLeft, cashLeftTouched, notes, cardReported, cardNote, sinpeReported, sinpeNote]);
+    draftPayload.current = {
+      sessionId: openSessionId,
+      draft: { counts: Object.fromEntries(Object.entries(counts).map(([k, v]) => [String(k), v])), cashLeft, cashLeftTouched, notes, cardReported, cardNote, sinpeReported, sinpeNote },
+    };
+    if (draftTimer.current) clearTimeout(draftTimer.current);
+    draftTimer.current = setTimeout(() => { void flushDraft(); }, 800);
+  }, [openSessionId, closedToday, draftFor, counts, cashLeft, cashLeftTouched, notes, cardReported, cardNote, sinpeReported, sinpeNote, flushDraft]);
+
+  // Al salir de la pantalla (o esconder la pestaña) se manda lo que faltaba guardar.
+  useEffect(() => {
+    const onHide = () => { if (document.visibilityState === "hidden" && draftPayload.current) void flushDraft(true); };
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      if (draftPayload.current) {
+        void flushDraft(true).then(() => notifyCashCloseDraftChanged());
+      }
+    };
+  }, [flushDraft]);
 
   useEffect(() => {
     if (!cashLeftTouched) setCashLeft(defaultCashLeft);
@@ -455,8 +504,13 @@ export default function CierreDeCajaPage() {
   }
 
   function discardDraft() {
-    clearCashCloseDraft(tenantSlug);
-    setDraftRestoredAt(null);
+    if (draftTimer.current) { clearTimeout(draftTimer.current); draftTimer.current = null; }
+    draftPayload.current = null;
+    if (openSessionId) {
+      void fetch(`/api/admin/cash-session/draft?sessionId=${openSessionId}`, { method: "DELETE" })
+        .finally(() => { draftPending.current = false; notifyCashCloseDraftChanged(); });
+    }
+    setDraftRestored(null);
     setCounts(Object.fromEntries(DENOMS.map((d) => [d.valor, 0])));
     setNotes("");
     setCardReported("");
@@ -512,8 +566,11 @@ export default function CierreDeCajaPage() {
         if (data.code === "OPENING_CHANGED") await loadData();
         return;
       }
-      clearCashCloseDraft(tenantSlug);
-      setDraftRestoredAt(null);
+      // La caja ya se cerró: el borrador muere con ella. Nada pendiente por guardar.
+      if (draftTimer.current) { clearTimeout(draftTimer.current); draftTimer.current = null; }
+      draftPayload.current = null;
+      draftPending.current = false;
+      setDraftRestored(null);
       setCounts(Object.fromEntries(DENOMS.map((d) => [d.valor, 0])));
       setNotes("");
       setCardReported("");
@@ -522,6 +579,7 @@ export default function CierreDeCajaPage() {
       setSinpeNote("");
       setCashLeftTouched(false);
       await loadData();
+      notifyCashCloseDraftChanged();
     } catch {
       setCloseError("No se pudo cerrar la caja. Revisá tu conexión.");
     } finally {
@@ -958,22 +1016,24 @@ export default function CierreDeCajaPage() {
                     </p>
                   </div>
                 </div>
-                {draftRestoredAt && (
+                {draftRestored && (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-sky-50 border border-sky-200 px-3 py-2 text-xs text-sky-800">
                     <span>
-                      Seguís con el cierre que dejaste a medias (guardado a las{" "}
-                      {new Date(draftRestoredAt).toLocaleTimeString("es-CR", { hour: "numeric", minute: "2-digit", timeZone: "America/Costa_Rica" })}).
+                      Seguís con el cierre que quedó a medias (guardado a las{" "}
+                      {new Date(draftRestored.at).toLocaleTimeString("es-CR", { hour: "numeric", minute: "2-digit", timeZone: "America/Costa_Rica" })}
+                      {draftRestored.by ? ` por ${draftRestored.by}` : ""}).
                     </span>
                     <button type="button" onClick={discardDraft} className="font-semibold underline underline-offset-2">
                       Empezar de cero
                     </button>
                   </div>
                 )}
-                {!draftRestoredAt && (
-                  <p className="text-[11px] text-brand-dark/45">
-                    Lo que vas contando se guarda solo: podés salir a otra sección y volver sin perderlo.
-                  </p>
-                )}
+                <p className={`text-[11px] ${draftSaveState === "error" ? "text-red-600" : "text-brand-dark/45"}`}>
+                  {draftSaveState === "saving" ? "Guardando…"
+                    : draftSaveState === "saved" ? "✓ Guardado. Podés salir y seguir después, aquí o desde otra computadora."
+                    : draftSaveState === "error" ? "No se pudo guardar (¿sin conexión?). Se reintenta al seguir escribiendo."
+                    : "Lo que vas contando se guarda solo: podés salir y seguir después, aquí o desde otra computadora."}
+                </p>
 
                 {/* Cuadrícula compacta: monedas | billetes */}
                 <div className="grid grid-cols-2 gap-x-4 gap-y-0">

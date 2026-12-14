@@ -15,6 +15,24 @@ export interface ICashDeposit {
   date: Date;
 }
 
+/**
+ * Cierre a medio llenar de esta caja (arqueo, "Dejo en caja", datáfono, SINPE, notas). Se guarda
+ * mientras se escribe para que salir a otra sección, recargar o seguir desde otra computadora no
+ * borre lo contado. Vive en la caja abierta: al cerrarla deja de usarse.
+ */
+export interface ICashCloseDraft {
+  counts: Record<string, number>;
+  cashLeft: number;
+  cashLeftTouched: boolean;
+  notes: string;
+  cardReported: string;
+  cardNote: string;
+  sinpeReported: string;
+  sinpeNote: string;
+  updatedAt: Date;
+  updatedBy: string;
+}
+
 export interface ICashSession {
   _id: string;
   tenantId: string;
@@ -30,6 +48,7 @@ export interface ICashSession {
   closedAt?: Date;
   cashLeft?: number;
   closeId?: string;
+  closeDraft?: ICashCloseDraft | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -66,6 +85,7 @@ const CashSessionSchema = new Schema(
     closedAt: { type: Date },
     cashLeft: { type: Number },
     closeId:  { type: Schema.Types.ObjectId, ref: "CashClose" },
+    closeDraft: { type: Schema.Types.Mixed, default: null },
   },
   { timestamps: true }
 );

@@ -72,9 +72,8 @@ const DEFAULT_BRANDING: TenantBranding = {
  */
 function MobileMenuButton({ onOpen }: { onOpen: () => void }) {
   const { badgeCount: comandasCount } = usePendingComandas();
-  const tenantSlug = usePathname().split("/")[1] ?? "";
   // El cierre de caja a medio llenar cuenta como uno más: si no, en el teléfono no se ve.
-  const closeDraft = useCashCloseDraftPending(tenantSlug);
+  const closeDraft = useCashCloseDraftPending();
   const badgeCount = comandasCount + (closeDraft ? 1 : 0);
   return (
     <button

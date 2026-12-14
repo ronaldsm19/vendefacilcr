@@ -65,7 +65,7 @@ export default function AdminSidebar({
 
   const { badgeCount: pendingComandas } = usePendingComandas();
   const [posCartCount, setPosCartCount] = useState(0);
-  const closeDraftPending = useCashCloseDraftPending(tenant);
+  const closeDraftPending = useCashCloseDraftPending();
 
   useEffect(() => {
     function readCount() {
