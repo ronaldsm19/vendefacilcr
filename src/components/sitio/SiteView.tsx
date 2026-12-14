@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import {
-  HOME_FALLBACK_TITLE, formatWhatsapp, homeProducts, paragraphs, readableOn, visibleTabs, whatsappLink,
+  HOME_FALLBACK_TITLE, formatWhatsapp, homeProducts, paragraphs, readableOn, textTone, visibleTabs, whatsappLink,
   type SiteData, type SitePage, type SiteTab,
 } from "@/lib/sitePage";
 import { siteHost } from "@/lib/site";
@@ -27,6 +27,9 @@ export default function SiteView({ data, tabId, base }: { data: SiteData; tabId:
     "--primary": site.primaryColor,
     "--accent": site.accentColor,
     "--on-primary": readableOn(site.primaryColor),
+    // Los colores del negocio usados como texto: iguales si ya se leen, más profundos si son muy claros.
+    "--primary-ink": textTone(site.primaryColor),
+    "--accent-ink": textTone(site.accentColor),
   } as CSSProperties;
   const contactMsg = `Hola! Vi la página de ${business.name} y quiero hacer una consulta.`;
   const socials = ([
