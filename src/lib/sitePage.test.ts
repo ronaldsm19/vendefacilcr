@@ -1,7 +1,7 @@
 // Prueba sin dependencias: `node --experimental-strip-types src/lib/sitePage.test.ts` (Node 22+).
 // Configuración de la página pública de cada negocio: validación, valores iniciales y direcciones.
 import {
-  SITE_BLOCK_IDS, SITE_LIMITS, defaultSite, formatWhatsapp, fullRows, homeProducts, isHttpUrl, paragraphs, readSite, readableOn,
+  SITE_BLOCK_IDS, SITE_LIMITS, defaultSite, formatWhatsapp, fullRows, homeProducts, isHttpUrl, paragraphs, readSite, readableOn, textTone,
   tabHref, tabIdFromName, visibleTabs,
 } from './sitePage.ts';
 
@@ -96,6 +96,19 @@ eq('isHttpUrl', [isHttpUrl('https://a.b/c'), isHttpUrl('http://a.b'), isHttpUrl(
 eq('párrafos', paragraphs('Uno\n\nDos\nTres\n\n\n'), ['Uno', 'Dos', 'Tres']);
 eq('texto legible sobre el color', [readableOn('#14532D'), readableOn('#FFD166'), readableOn('#FFFFFF')], ['#FFFFFF', '#1F1A17', '#1F1A17']);
 eq('WhatsApp con formato', [formatWhatsapp('50688001234'), formatWhatsapp('14155550100')], ['+506 8800-1234', '+14155550100']);
+
+// ── Colores del negocio usados como texto ──
+const contrastOnWhite = (hex: string) => {
+  const n = parseInt(hex.slice(1), 16);
+  const lin = (c: number) => { const s = c / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; };
+  return 1.05 / (0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255) + 0.05);
+};
+eq('un color que ya se lee no cambia', [textTone('#14532D'), textTone('#7C2D12'), textTone('#000000')], ['#14532D', '#7C2D12', '#000000']);
+const pink = textTone('#E9A0BC');
+eq('un rosado claro se oscurece hasta leerse', [pink !== '#E9A0BC', contrastOnWhite(pink) >= 4.5, contrastOnWhite(pink) < 5], [true, true, true]);
+const pinkN = parseInt(pink.slice(1), 16);
+eq('y sigue siendo rosado (rojo > azul > verde)', [(pinkN >> 16) > (pinkN & 255), (pinkN & 255) > ((pinkN >> 8) & 255)], [true, true]);
+eq('amarillo, blanco y gris claro también llegan al contraste', ['#FFD166', '#FFFFFF', '#D4D4D4'].map((c) => contrastOnWhite(textTone(c)) >= 4.5), [true, true, true]);
 
 // ── Productos del inicio ──
 const prod = (id: string, featured: boolean, image: string) => ({ id, featured, image });

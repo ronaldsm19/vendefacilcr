@@ -271,7 +271,7 @@ export default function SiteEditor({ slug }: { slug: string }) {
               <ColorField label="Color principal" value={site.primaryColor} onChange={(v) => patch((s) => ({ ...s, primaryColor: v }))} />
               <ColorField label="Color de detalle" value={site.accentColor} onChange={(v) => patch((s) => ({ ...s, accentColor: v }))} />
             </div>
-            <p className="text-xs text-brand-dark/50">El principal va en los botones; el de detalle, en las líneas y los textos pequeños.</p>
+            <p className="text-xs text-brand-dark/50">El principal va en los botones; el de detalle, en las líneas y los textos pequeños. Si elegís un color muy claro, los precios y esos textos salen en un tono más profundo del mismo color para que se lean bien.</p>
           </Card>
 
           <Card title="Pestañas" hint="Apagá las que no usés, cambiales el nombre o agregá las tuyas (un tour, talleres, pizzas…).">

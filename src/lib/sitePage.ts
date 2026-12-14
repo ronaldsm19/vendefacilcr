@@ -334,6 +334,48 @@ export function readableOn(hexColor: string): string {
   return L > 0.45 ? "#1F1A17" : "#FFFFFF";
 }
 
+/** Luminancia relativa (WCAG) de un color «#RRGGBB». */
+function luminance(r: number, g: number, b: number): number {
+  const lin = (c: number) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+/** Contraste contra blanco que debe alcanzar un color del negocio para usarse en textos (WCAG AA). */
+const TEXT_CONTRAST = 4.5;
+
+/**
+ * El mismo color, oscurecido lo necesario para leerse como texto sobre los fondos claros de la página
+ * (precios, textos pequeños). Conserva el tono: un rosado claro pasa a un rosado profundo, no a gris.
+ * Un color que ya se lee bien vuelve igual.
+ */
+export function textTone(hexColor: string): string {
+  const n = parseInt(hexColor.slice(1), 16);
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  const contrast = (cr: number, cg: number, cb: number) => 1.05 / (luminance(cr, cg, cb) + 0.05);
+  if (contrast(r, g, b) >= TEXT_CONTRAST) return hexColor;
+
+  // A HSL, para bajar solo la luminosidad.
+  const R = r / 255, G = g / 255, B = b / 255;
+  const max = Math.max(R, G, B), min = Math.min(R, G, B), d = max - min;
+  let l = (max + min) / 2;
+  const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  const h = d === 0 ? 0 : max === R ? ((G - B) / d + 6) % 6 : max === G ? (B - R) / d + 2 : (R - G) / d + 4;
+  const rgb = (light: number): [number, number, number] => {
+    const c = (1 - Math.abs(2 * light - 1)) * s, x = c * (1 - Math.abs((h % 2) - 1)), m = light - c / 2;
+    const [r1, g1, b1] = h < 1 ? [c, x, 0] : h < 2 ? [x, c, 0] : h < 3 ? [0, c, x] : h < 4 ? [0, x, c] : h < 5 ? [x, 0, c] : [c, 0, x];
+    return [Math.round((r1 + m) * 255), Math.round((g1 + m) * 255), Math.round((b1 + m) * 255)];
+  };
+  let out = rgb(l);
+  while (l > 0 && contrast(...out) < TEXT_CONTRAST) {
+    l = Math.max(0, l - 0.01);
+    out = rgb(l);
+  }
+  return `#${out.map((c) => c.toString(16).padStart(2, "0")).join("").toUpperCase()}`;
+}
+
 export function colones(n: number): string {
   return `₡${Math.round(n).toLocaleString("es-CR")}`;
 }
