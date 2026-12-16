@@ -12,7 +12,7 @@ import { createReviewLinkToken, verifyReviewLinkToken, LINK_TTL_DAYS } from "@/l
 import { ensureInvoice, getBillingSettings, markPaid } from "@/server/services/billing";
 import {
   PLAN_LABELS, billingOf, priceFor, resolveBilling, crDay, crMidnight, nextPeriod, periodDueFor, upcomingPeriodFor,
-  periodLabel, formatCrDate, formatCRC, daysBetween, startOfCrDay, addDays,
+  periodLabel, formatCrDate, formatCRC, daysBetween, startOfCrDay, addDays, PAYMENT_METHODS,
   type PlanKey, type TenantBilling,
 } from "@/lib/billing";
 import {
@@ -128,6 +128,32 @@ function parsePaidOn(value: unknown, now: Date): Date {
   if (date.getTime() > today.getTime()) throw new ServiceError(400, "La fecha del pago no puede ser de un día que no ha llegado");
   if (daysBetween(date, today) > PROOF_LIMITS.paidOnMaxDaysAgo) throw new ServiceError(400, "La fecha del pago es muy vieja");
   return date;
+}
+
+/** Los bytes del archivo del comprobante, revisados: tamaño y tipo real (por los bytes, no por el nombre). */
+async function proofBytes(file: FormDataEntryValue | null): Promise<{ bytes: Uint8Array; contentType: string }> {
+  if (!(file instanceof File) || file.size === 0) throw new ServiceError(400, "Falta el comprobante");
+  if (file.size > PROOF_LIMITS.maxBytes) throw new ServiceError(400, "El archivo no puede pasar de 4 MB");
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const contentType = sniffProofType(bytes);
+  if (!contentType) throw new ServiceError(400, "Solo se aceptan imágenes (JPG, PNG o WEBP) o PDF");
+  return { bytes, contentType };
+}
+
+/** Guarda el comprobante en el almacén privado, debajo del negocio. */
+async function storeProofFile(
+  invoice: { tenantSlug: string; periodYear: number; periodMonth: number },
+  { bytes, contentType }: { bytes: Uint8Array; contentType: string },
+) {
+  await ensurePrivateBucket();
+  const random = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  const path = proofPath(invoice.tenantSlug, invoice.periodYear, invoice.periodMonth, random, PROOF_TYPES[contentType]);
+  const { error } = await supabaseAdmin.storage.from(PRIVATE_BUCKET).upload(path, bytes, { contentType, upsert: false });
+  if (error) {
+    console.error("[mensualidad] Supabase:", error);
+    throw new ServiceError(500, "No se pudo guardar el archivo. Probá de nuevo.");
+  }
+  return { path, contentType };
 }
 
 async function removeFile(path: string) {
@@ -264,32 +290,17 @@ export async function submitProof(session: OwnerSession, paymentId: string, form
   const blocked = uploadBlockedReason(invoice);
   if (blocked) throw new ServiceError(409, blocked);
 
-  const file = form.get("file");
-  if (!(file instanceof File) || file.size === 0) throw new ServiceError(400, "Falta el comprobante");
-  if (file.size > PROOF_LIMITS.maxBytes) throw new ServiceError(400, "El archivo no puede pasar de 4 MB");
   const paidOn = parsePaidOn(form.get("paidOn"), now);
   const method = String(form.get("method") ?? "");
   if (!PROOF_METHODS.some((p) => p.value === method)) throw new ServiceError(400, "Elegí cómo pagaste");
   const reference = text(form.get("reference"), PROOF_LIMITS.reference, "Referencia");
   const note = text(form.get("note"), PROOF_LIMITS.note, "Nota");
 
-  // El tipo sale de los bytes, no del nombre ni de lo que diga el navegador.
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const contentType = sniffProofType(bytes);
-  if (!contentType) throw new ServiceError(400, "Solo se aceptan imágenes (JPG, PNG o WEBP) o PDF");
-
+  const bytes = await proofBytes(form.get("file"));
   if (!await consumeAttempt(`mensualidad:${session.tenantId}`, UPLOADS_PER_HOUR, 60 * 60 * 1000)) {
     throw new ServiceError(429, "Se subieron muchos comprobantes seguidos. Probá de nuevo en un rato.");
   }
-
-  await ensurePrivateBucket();
-  const random = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-  const path = proofPath(invoice.tenantSlug, invoice.periodYear, invoice.periodMonth, random, PROOF_TYPES[contentType]);
-  const { error } = await supabaseAdmin.storage.from(PRIVATE_BUCKET).upload(path, bytes, { contentType, upsert: false });
-  if (error) {
-    console.error("[mensualidad] Supabase:", error);
-    throw new ServiceError(500, "No se pudo guardar el archivo. Probá de nuevo.");
-  }
+  const { path, contentType } = await storeProofFile(invoice, bytes);
 
   const uploadedBy = session.email ? `${session.name} (${session.email})` : session.name;
   const proof = {
@@ -308,6 +319,45 @@ export async function submitProof(session: OwnerSession, paymentId: string, form
 
   await notifySuperadmin(invoice, proof).catch((err) => console.error("[mensualidad] Aviso al superadmin:", err));
   return { ok: true };
+}
+
+/**
+ * El superadmin registra el pago de un mes y, si lo tiene, adjunta el comprobante (el que le mandaron
+ * por WhatsApp, por ejemplo). El comprobante queda aprobado con el pago: el dueño lo ve en Mensualidad
+ * igual que si lo hubiera subido él.
+ */
+export async function recordPaymentWithProof(paymentId: string, form: FormData, reviewedBy: string, now = new Date()) {
+  const id = validId(paymentId, "Factura");
+  await connectToDatabase();
+  const invoice = await Payment.findById(id).lean() as InvoiceLean | null;
+  if (!invoice) throw new ServiceError(404, "Factura no encontrada");
+
+  const paidOn = parsePaidOn(form.get("paidOn"), now);
+  const method = String(form.get("method") ?? "");
+  if (!PAYMENT_METHODS.some((p) => p.value === method)) throw new ServiceError(400, "Método de pago inválido");
+  const reference = text(form.get("reference"), PROOF_LIMITS.reference, "Referencia");
+
+  const file = form.get("file");
+  if (file instanceof File && file.size > 0) {
+    const blocked = uploadBlockedReason(invoice);
+    if (blocked) throw new ServiceError(409, blocked);
+    const { path, contentType } = await storeProofFile(invoice, await proofBytes(file));
+    const proof = {
+      _id: new mongoose.Types.ObjectId(), path, contentType, paidOn, method, reference,
+      note: "Registrado por Ennea", uploadedAt: now, uploadedBy: reviewedBy, status: "submitted" as const, rejectReason: "",
+    };
+    // Entra como "esperando revisión" y markPaid lo aprueba junto con el pago.
+    const r = await Payment.updateOne(
+      { _id: id, status: { $in: OPEN }, [`proofs.${PROOF_LIMITS.perInvoice - 1}`]: { $exists: false } },
+      { $push: { proofs: proof }, $set: { "review.status": "submitted", "review.submittedAt": now } },
+    );
+    if (r.modifiedCount !== 1) {
+      await removeFile(path);
+      throw new ServiceError(409, "Este mes cambió mientras se guardaba el comprobante. Recargá la página.");
+    }
+  }
+
+  return markPaid(String(id), { method, reference, paidAt: paidOn.toISOString() }, reviewedBy);
 }
 
 // ── Revisión desde el correo ────────────────────────────────────────────────

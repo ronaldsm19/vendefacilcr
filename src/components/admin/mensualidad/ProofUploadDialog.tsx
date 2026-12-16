@@ -15,7 +15,7 @@ const MAX_SIDE = 2400;
  * Achica una foto grande (la cámara del teléfono saca archivos de 5 a 10 MB) a JPEG. Un pantallazo
  * normal pesa mucho menos y se sube tal cual.
  */
-async function shrinkIfNeeded(file: File): Promise<File> {
+export async function shrinkIfNeeded(file: File): Promise<File> {
   if (!file.type.startsWith("image/") || file.size <= SHRINK_OVER_BYTES) return file;
   try {
     const bitmap = await createImageBitmap(file);

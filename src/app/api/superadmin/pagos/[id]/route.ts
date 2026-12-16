@@ -4,7 +4,7 @@ import { Payment } from "@/models/Payment";
 import { getSuperadminSession } from "@/lib/auth";
 import { serviceErrorResponse } from "@/lib/serviceResponse";
 import { markCourtesy, markPaid } from "@/server/services/billing";
-import { invoiceForReview, reopenProofs } from "@/server/services/mensualidad";
+import { invoiceForReview, recordPaymentWithProof, reopenProofs } from "@/server/services/mensualidad";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -15,6 +15,27 @@ export async function GET(request: NextRequest, { params }: Params) {
   const { id } = await params;
   try {
     return NextResponse.json(await invoiceForReview(id));
+  } catch (err) {
+    return serviceErrorResponse(err);
+  }
+}
+
+/**
+ * Registra el pago con el comprobante adjunto (formulario con archivo, fecha, método y referencia).
+ * El comprobante queda aprobado junto con el pago.
+ */
+export async function POST(request: NextRequest, { params }: Params) {
+  const session = await getSuperadminSession(request);
+  if (!session) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  const { id } = await params;
+  let form: FormData;
+  try {
+    form = await request.formData();
+  } catch {
+    return NextResponse.json({ error: "No se recibió el formulario" }, { status: 400 });
+  }
+  try {
+    return NextResponse.json(await recordPaymentWithProof(id, form, session.email));
   } catch (err) {
     return serviceErrorResponse(err);
   }

@@ -3,7 +3,8 @@
 import { useEffect, useState, useCallback } from "react";
 import { Check, CheckCircle2, ChevronLeft, ChevronRight, FilePlus2, Search } from "lucide-react";
 import { PAYMENT_METHODS, formatCRC } from "@/lib/billing";
-import { ownerStatusOf, type ReviewStatus } from "@/lib/mensualidad";
+import { PROOF_LIMITS, PROOF_TYPES, ownerStatusOf, type ReviewStatus } from "@/lib/mensualidad";
+import { shrinkIfNeeded } from "@/components/admin/mensualidad/ProofUploadDialog";
 import { PaymentStateChip } from "@/components/superadmin/pagos/paymentStatus";
 import ProofReviewDialog from "@/components/superadmin/pagos/ProofReviewDialog";
 import PaymentsGrid from "@/components/superadmin/pagos/PaymentsGrid";
@@ -167,6 +168,25 @@ export default function PagosPage() {
       const d = await res.json().catch(() => ({}));
       if (!res.ok) return d.error ?? "No se pudo cambiar la factura";
       if (d.reactivated) setNotice("Pago registrado: el negocio estaba suspendido por falta de pago y se reactivó.");
+      load();
+      return null;
+    } catch {
+      return "Error de red";
+    } finally {
+      setActing(null);
+    }
+  }
+
+  /** Registra el pago con fecha, método, referencia y, si hay, el comprobante adjunto. */
+  async function recordPayment(id: string, form: FormData): Promise<string | null> {
+    setActing(id);
+    try {
+      const res = await fetch(`/api/superadmin/pagos/${id}`, { method: "POST", body: form });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) return d.error ?? "No se pudo registrar el pago";
+      setNotice(d.reactivated
+        ? "Pago registrado: el negocio estaba suspendido por falta de pago y se reactivó."
+        : form.get("file") ? "Pago registrado con el comprobante." : "Pago registrado.");
       load();
       return null;
     } catch {
@@ -473,8 +493,8 @@ export default function PagosPage() {
           payment={paying}
           saving={acting === paying._id}
           onCancel={() => setPaying(null)}
-          onConfirm={async (data) => {
-            const error = await markStatus(paying._id, "paid", data);
+          onConfirm={async (form) => {
+            const error = await recordPayment(paying._id, form);
             if (!error) setPaying(null);
             return error;
           }}
@@ -521,27 +541,74 @@ export default function PagosPage() {
   );
 }
 
-/** Registrar el pago de una factura: método y referencia (el comprobante del SINPE, por ejemplo). */
+/** Hoy en Costa Rica, AAAA-MM-DD. */
+const crToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Costa_Rica" });
+
+/**
+ * Registrar el pago de una factura: fecha, método, referencia y, si lo mandaron por WhatsApp, la foto
+ * del comprobante. El comprobante queda aprobado con el pago y el dueño lo ve en Mensualidad.
+ */
 function MarkPaidDialog({
   payment, saving, onCancel, onConfirm,
 }: {
   payment: PaymentItem;
   saving: boolean;
   onCancel: () => void;
-  onConfirm: (data: { method: string; reference: string }) => Promise<string | null>;
+  onConfirm: (form: FormData) => Promise<string | null>;
 }) {
+  const today = crToday();
+  const [paidOn, setPaidOn] = useState(today);
   const [method, setMethod] = useState("sinpe");
   const [reference, setReference] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState("");
+  const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState("");
+  const busy = saving || preparing;
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !saving) onCancel(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !busy) onCancel(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onCancel, saving]);
+  }, [onCancel, busy]);
+
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+
+  const pick = async (picked: File | undefined) => {
+    setError("");
+    if (!picked) return;
+    if (!PROOF_TYPES[picked.type] && !picked.type.startsWith("image/")) {
+      setError("Subí una imagen (JPG, PNG o WEBP) o un PDF.");
+      return;
+    }
+    setPreparing(true);
+    const ready = await shrinkIfNeeded(picked);
+    setPreparing(false);
+    if (!PROOF_TYPES[ready.type]) {
+      setError("Ese formato de imagen no se puede subir. Probá con un pantallazo (JPG o PNG).");
+      return;
+    }
+    if (ready.size > PROOF_LIMITS.maxBytes) {
+      setError("El archivo pasa de 4 MB.");
+      return;
+    }
+    setFile(ready);
+    setPreview(ready.type.startsWith("image/") ? URL.createObjectURL(ready) : "");
+  };
+
+  const submit = async () => {
+    setError("");
+    const form = new FormData();
+    form.append("paidOn", paidOn);
+    form.append("method", method);
+    form.append("reference", reference);
+    if (file) form.append("file", file);
+    const e = await onConfirm(form);
+    if (e) setError(e);
+  };
 
   return (
-    <div className="sa-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pay-title" onClick={() => { if (!saving) onCancel(); }}>
+    <div className="sa-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pay-title" onClick={() => { if (!busy) onCancel(); }}>
       <div className="sa-modal" onClick={(e) => e.stopPropagation()}>
         <div>
           <h2 id="pay-title" className="sa-modal-title">Registrar pago</h2>
@@ -550,23 +617,47 @@ function MarkPaidDialog({
           </p>
         </div>
         <label className="sa-field">
+          <span className="sa-label">Fecha del pago</span>
+          <input type="date" value={paidOn} max={today} onChange={(e) => setPaidOn(e.target.value)} className="sa-input" />
+        </label>
+        <label className="sa-field">
           <span className="sa-label">Método</span>
           <select value={method} onChange={(e) => setMethod(e.target.value)} className="sa-input">
             {PAYMENT_METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
           </select>
         </label>
         <label className="sa-field">
-          <span className="sa-label">Referencia o comprobante (opcional)</span>
-          <input value={reference} maxLength={80} onChange={(e) => setReference(e.target.value)} className="sa-input" />
+          <span className="sa-label">Referencia (opcional)</span>
+          <input value={reference} maxLength={PROOF_LIMITS.reference} placeholder="Núm. de transacción del SINPE" onChange={(e) => setReference(e.target.value)} className="sa-input" />
         </label>
+        <div className="sa-field">
+          <span className="sa-label">Comprobante (opcional)</span>
+          {file ? (
+            <div className="sa-inset flex items-center gap-3">
+              {preview
+                // eslint-disable-next-line @next/next/no-img-element
+                ? <img src={preview} alt="Comprobante adjunto" className="h-16 w-16 rounded object-cover" />
+                : <span className="sa-strong">PDF</span>}
+              <span className="sa-muted min-w-0 flex-1 truncate">{file.name}</span>
+              <button type="button" onClick={() => { setFile(null); setPreview(""); }} disabled={busy} className="sa-btn sa-btn-sm sa-btn-ghost">
+                Quitar
+              </button>
+            </div>
+          ) : (
+            <label className="sa-btn sa-btn-secondary w-full cursor-pointer justify-center">
+              {preparing ? "Preparando..." : "Adjuntar foto o PDF"}
+              <input
+                type="file" accept="image/*,application/pdf" className="sr-only" disabled={busy}
+                onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }}
+              />
+            </label>
+          )}
+          <span className="sa-muted text-xs">Queda aprobado con el pago y el negocio lo ve en Mensualidad.</span>
+        </div>
         {error && <p className="sa-error" role="alert">{error}</p>}
         <div className="sa-modal-actions">
-          <button type="button" onClick={onCancel} disabled={saving} className="sa-btn sa-btn-ghost">Cancelar</button>
-          <button
-            type="button" disabled={saving}
-            onClick={async () => { setError(""); const e = await onConfirm({ method, reference }); if (e) setError(e); }}
-            className="sa-btn sa-btn-primary"
-          >
+          <button type="button" onClick={onCancel} disabled={busy} className="sa-btn sa-btn-ghost">Cancelar</button>
+          <button type="button" disabled={busy} onClick={submit} className="sa-btn sa-btn-primary">
             {saving ? "Guardando..." : "Registrar pago"}
           </button>
         </div>
