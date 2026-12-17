@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Search, X } from "lucide-react";
 
 /**
@@ -94,7 +94,44 @@ export function TableToolbar({
 /** Clases del `<thead>` fijo. Fondo blanco para que las filas no se vean por debajo. */
 export const STICKY_THEAD = "sticky top-0 z-10 bg-white shadow-[inset_0_-1px_0_var(--color-brand-muted)]";
 
-/** Caja con scroll propio para que el encabezado de la tabla quede fijo al bajar. */
-export function TableScroll({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`max-h-[75dvh] overflow-auto ${className}`}>{children}</div>;
+/**
+ * Caja con scroll propio para que el encabezado de la tabla quede fijo al bajar.
+ *
+ * En pantallas anchas (xl) la tabla de una página no lleva scroll propio cuando cabe de ancho: así
+ * no quedan dos barras de scroll, la de la página y la de la tabla. El encabezado se pega igual, al
+ * scroll del panel, siempre que las cajas de alrededor usen `overflow-clip` y no `overflow-hidden`.
+ * Si la tabla no cabe de ancho, vuelve a su scroll propio para no cortar columnas. Dentro de un
+ * modal va `contained`, que deja siempre el scroll propio.
+ */
+export function TableScroll({
+  children,
+  className = "",
+  contained = false,
+}: {
+  children: ReactNode;
+  className?: string;
+  contained?: boolean;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [wide, setWide] = useState(false);
+
+  useEffect(() => {
+    const box = ref.current;
+    if (contained || !box) return;
+    // Se mide con el ancho de la caja por fuera (con barra incluida), que no cambia entre los dos
+    // modos: así no salta de uno a otro.
+    const check = () => {
+      const table = box.firstElementChild as HTMLElement | null;
+      if (!table) return;
+      setWide(table.getBoundingClientRect().width > box.getBoundingClientRect().width + 1);
+    };
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(box);
+    if (box.firstElementChild) ro.observe(box.firstElementChild);
+    return () => ro.disconnect();
+  }, [contained]);
+
+  const fit = contained || wide ? "" : "xl:max-h-none xl:overflow-visible";
+  return <div ref={ref} className={`max-h-[75dvh] overflow-auto ${fit} ${className}`}>{children}</div>;
 }

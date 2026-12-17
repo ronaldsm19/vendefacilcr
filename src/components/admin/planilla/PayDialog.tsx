@@ -251,7 +251,7 @@ export default function PayDialog({
                     {chosen.size === shifts.length ? "Ninguno" : "Todos"}
                   </button>
                 </div>
-                <ul className="max-h-52 overflow-y-auto space-y-1.5 border border-brand-muted rounded-xl p-2">
+                <ul className="max-h-40 overflow-y-auto space-y-1.5 border border-brand-muted rounded-xl p-2">
                   {shifts.map((s) => (
                     <li key={s._id}>
                       <label className="flex items-center gap-3 px-2 py-1.5 rounded-lg hover:bg-brand-muted/40 cursor-pointer">

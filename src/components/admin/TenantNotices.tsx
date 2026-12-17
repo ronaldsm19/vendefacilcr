@@ -176,7 +176,7 @@ export default function TenantNotices() {
           role="dialog" aria-modal="true" aria-labelledby="tenant-notice-title"
           className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-4"
         >
-          <div className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl bg-white shadow-2xl p-6 space-y-4">
+          <div className="w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl bg-white shadow-2xl p-6 space-y-4">
             {current.type === "billing"
               ? <BillingNotice billing={current.billing} uploadHref={mensualidadHref} onNavigate={close} />
               : <ManualNotice notice={current.notice} plan={current.plan} uploadHref={mensualidadHref} onNavigate={close} />}

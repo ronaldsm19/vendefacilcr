@@ -23,6 +23,11 @@ export const PAYMENT_METHOD_ICONS = {
  * Los colores salen de PAYMENT_METHOD_STYLE y no de la paleta del negocio: si el verde de
  * "efectivo" cambiara con cada tienda, dejaría de servir para reconocerlo de un vistazo.
  */
+/** Pantallas de 900 px de alto o menos: las mismas que compacta el punto de venta. */
+const SHORT_ROW = "[@media(max-height:900px)]:grid-cols-4 [@media(max-height:900px)]:gap-1.5";
+const SHORT_BUTTON = "[@media(max-height:900px)]:py-1.5 [@media(max-height:900px)]:rounded-xl";
+const SHORT_ICON = "[@media(max-height:900px)]:w-5 [@media(max-height:900px)]:h-5";
+
 export default function PaymentMethodPicker({
   value,
   onChange,
@@ -31,12 +36,15 @@ export default function PaymentMethodPicker({
 }: {
   value: PaymentMethod;
   onChange: (m: PaymentMethod) => void;
-  /** Menos alto, para la columna angosta del escritorio. Sigue siendo táctil. */
+  /**
+   * Menos alto, para la columna angosta del escritorio. Sigue siendo táctil. En pantallas bajas
+   * (laptops) las cuatro formas van en una sola fila, para que el total no tenga que bajar.
+   */
   compact?: boolean;
   className?: string;
 }) {
   return (
-    <div role="group" aria-label="Forma de pago" className={`grid grid-cols-2 gap-2 ${className}`}>
+    <div role="group" aria-label="Forma de pago" className={`grid grid-cols-2 gap-2 ${compact ? SHORT_ROW : ""} ${className}`}>
       {PAYMENT_METHODS.map((m) => {
         const Icon = PAYMENT_METHOD_ICONS[m];
         const style = PAYMENT_METHOD_STYLE[m];
@@ -55,7 +63,7 @@ export default function PaymentMethodPicker({
             // Cambio casi instantáneo a propósito: en caja el color tiene que confirmar el toque,
             // no animarse mientras la mano ya va al siguiente botón.
             className={`relative flex flex-col items-center justify-center gap-1 rounded-2xl border-2 transition-colors duration-75 cursor-pointer hover:brightness-95 ${
-              compact ? "py-2.5" : "py-3.5"
+              compact ? `py-2.5 ${SHORT_BUTTON}` : "py-3.5"
             } ${selected ? "" : "text-brand-dark"}`}
           >
             {selected && (
@@ -67,7 +75,7 @@ export default function PaymentMethodPicker({
               </span>
             )}
             <Icon
-              className={compact ? "w-6 h-6" : "w-7 h-7"}
+              className={compact ? `w-6 h-6 ${SHORT_ICON}` : "w-7 h-7"}
               strokeWidth={selected ? 2.4 : 2}
               style={{ color: selected ? style.ink : style.accent }}
             />

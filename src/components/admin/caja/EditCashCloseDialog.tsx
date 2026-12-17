@@ -176,7 +176,7 @@ export default function EditCashCloseDialog({ close, canEditCashLeft, onClose, o
             {" "}El esperado sale de lo guardado en este cierre.
           </DialogDescription>
         </DialogHeader>
-        <div className="px-6 pb-6 pt-2 space-y-5">
+        <div className="px-6 pb-6 pt-2 space-y-4">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {summary.map((s) => (
               <div key={s.label} className="bg-gray-50 rounded-xl p-2.5">

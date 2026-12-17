@@ -229,7 +229,7 @@ export default function AdminInventarioPage() {
 
           <div className="bg-white rounded-2xl card-shadow">
             <TableScroll>
-              <table className="w-full text-sm min-w-[900px]">
+              <table className="w-full text-sm min-w-[900px] xl:[&_td]:px-3 xl:[&_th]:px-3">
                 <thead className={STICKY_THEAD}>
                   <tr className="text-brand-dark/50 text-xs uppercase tracking-wider">
                     <th className="text-left px-4 py-3">Producto</th>
@@ -414,7 +414,7 @@ export default function AdminInventarioPage() {
                 <p className="rounded-xl bg-brand-muted/50 px-4 py-3 text-sm text-brand-dark/70">Todavía no se ha pasado nada a materia prima.</p>
               ) : (
                 <div className="rounded-xl border border-brand-muted">
-                  <TableScroll className="max-h-[50dvh]">
+                  <TableScroll contained className="max-h-[50dvh]">
                     <table className="w-full min-w-[520px] text-sm">
                       <thead className={STICKY_THEAD}>
                         <tr className="text-xs uppercase text-brand-dark/50">

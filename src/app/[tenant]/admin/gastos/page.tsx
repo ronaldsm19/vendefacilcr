@@ -202,8 +202,8 @@ export default function AdminExpensesPage() {
 
       <Dialog open={showForm} onOpenChange={(v) => !v && setShowForm(false)}>
         <DialogContent className="max-w-lg">
-          <DialogHeader className="pb-4"><DialogTitle>Nueva factura / gasto</DialogTitle></DialogHeader>
-          <div className="px-6 pb-6">
+          <DialogHeader className="pb-2"><DialogTitle>Nueva factura / gasto</DialogTitle></DialogHeader>
+          <div className="px-6 pb-6 pt-2">
             <ExpenseForm onSave={handleSave} onCancel={() => setShowForm(false)} saving={saving} />
           </div>
         </DialogContent>

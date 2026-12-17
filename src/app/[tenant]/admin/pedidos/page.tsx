@@ -575,7 +575,7 @@ export default function AdminOrdersPage() {
       {loading ? (
         <div className="text-brand-dark/40 text-sm">Cargando...</div>
       ) : (
-        <div className="bg-white rounded-2xl card-shadow overflow-hidden">
+        <div className="bg-white rounded-2xl card-shadow overflow-clip">
           <TableScroll>
             <table className="w-full text-sm min-w-[600px]">
               <thead className={STICKY_THEAD}>
@@ -783,7 +783,7 @@ export default function AdminOrdersPage() {
 
       {/* ── Edit POS Sale Dialog ── */}
       <Dialog open={!!editSale} onOpenChange={(v) => !v && setEditSale(null)}>
-        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto px-6">
+        <DialogContent className="max-w-lg px-6">
           <DialogHeader className="pb-3">
             <DialogTitle>Editar venta POS</DialogTitle>
           </DialogHeader>

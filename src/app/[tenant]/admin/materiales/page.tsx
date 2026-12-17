@@ -252,7 +252,7 @@ export default function AdminMaterialesPage() {
       {loading ? (
         <div className="text-brand-dark/40 text-sm">Cargando...</div>
       ) : (
-        <div className="bg-white rounded-2xl card-shadow overflow-hidden">
+        <div className="bg-white rounded-2xl card-shadow overflow-clip">
           <TableScroll>
             <table className="w-full text-sm min-w-[600px]">
               <thead className={STICKY_THEAD}>

@@ -37,7 +37,9 @@ const DialogContent = React.forwardRef<
       ref={ref}
       className={cn(
         "fixed left-[50%] top-[50%] z-50 w-[calc(100%-2rem)] sm:w-full max-w-lg translate-x-[-50%] translate-y-[-50%]",
-        "bg-white rounded-2xl shadow-2xl max-h-[90vh] overflow-y-auto",
+        // Alto máximo = la pantalla menos un margen: en laptops bajas cabe más antes de que aparezca scroll.
+        // Nunca scroll de lado: si algo se pasa de ancho, se corta en vez de sumar una barra horizontal.
+        "bg-white rounded-2xl shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden",
         "data-[state=open]:animate-in data-[state=closed]:animate-out",
         "data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
         "data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",

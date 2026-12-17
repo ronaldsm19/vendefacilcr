@@ -310,7 +310,7 @@ export default function AdminProductsPage() {
           shown={filtered.length}
           total={products.length}
         />
-        <div className="bg-white rounded-2xl card-shadow overflow-hidden">
+        <div className="bg-white rounded-2xl card-shadow overflow-clip">
           <TableScroll>
           <table className="w-full text-sm min-w-[480px]">
             <thead className={STICKY_THEAD}>

@@ -147,7 +147,7 @@ export default function ExpenseForm({ onSave, onCancel, saving }: ExpenseFormPro
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} className="space-y-3">
       {/* ── Escanear con IA ── */}
       {!SCAN_WITH_AI_ENABLED ? (
         <div
@@ -326,7 +326,7 @@ export default function ExpenseForm({ onSave, onCancel, saving }: ExpenseFormPro
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={uploading}
-            className="w-full border-2 border-dashed border-brand-muted hover:border-brand-pink/50 rounded-xl py-6 flex flex-col items-center gap-2 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed bg-brand-muted/20 hover:bg-brand-pink/5"
+            className="w-full border-2 border-dashed border-brand-muted hover:border-brand-pink/50 rounded-xl py-4 flex flex-col items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed bg-brand-muted/20 hover:bg-brand-pink/5"
           >
             {uploading ? (
               <>

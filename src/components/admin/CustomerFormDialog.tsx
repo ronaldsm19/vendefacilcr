@@ -190,10 +190,10 @@ export default function CustomerFormDialog({ open, onClose, customer, initialIdN
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="max-w-lg">
-        <DialogHeader className="pb-4">
+        <DialogHeader className="pb-2">
           <DialogTitle>{editing ? "Editar cliente" : "Nuevo cliente"}</DialogTitle>
         </DialogHeader>
-        <div className="px-6 pb-6 space-y-4">
+        <div className="px-6 pb-6 pt-2 space-y-3">
           <div>
             <label className="block text-sm font-medium text-brand-dark mb-1">Tipo de identificación</label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">

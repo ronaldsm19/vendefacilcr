@@ -100,6 +100,20 @@ body {
   box-shadow: 0 0 80px rgba(59, 130, 246, 0.18), 0 0 160px rgba(147, 51, 234, 0.10);
 }
 
+/* Barras de pestañas que se deslizan de lado: sin barra de scroll visible. */
+@utility scrollbar-hide {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
+/* Barras de scroll finas y discretas en todo el sitio: cuando hay scroll, no tapa ni afea. */
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(26 26 46 / 0.2) transparent;
+  }
+}
+
 @utility saas-input {
   width: 100%;
   background: rgba(255, 255, 255, 0.05);

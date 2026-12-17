@@ -118,7 +118,7 @@ export default function PayslipDialog({
             <p className="rounded-xl bg-brand-muted/50 px-4 py-3 text-sm text-brand-dark/70">No marcó jornadas cerradas en estas fechas.</p>
           ) : (
             <div className="rounded-xl border border-brand-muted">
-              <TableScroll className="max-h-[45dvh]">
+              <TableScroll contained className="max-h-[45dvh]">
                 <table className="w-full min-w-[520px] text-sm">
                   <thead className={STICKY_THEAD}>
                     <tr className="text-xs uppercase text-brand-dark/50">

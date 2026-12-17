@@ -161,7 +161,7 @@ export default function ClientesPage() {
       ) : !loadError && (
         <>
           {/* Desktop */}
-          <div className={`hidden md:block bg-white rounded-2xl card-shadow overflow-hidden ${loading ? "opacity-60" : ""}`}>
+          <div className={`hidden md:block bg-white rounded-2xl card-shadow overflow-clip ${loading ? "opacity-60" : ""}`}>
             <TableScroll>
             <table className="w-full text-sm">
               <thead className={STICKY_THEAD}>

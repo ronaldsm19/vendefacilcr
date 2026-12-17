@@ -245,7 +245,7 @@ export default function AdminSidebar({
 
       {/* Lo único que se scrollea; min-h-0 deja que se encoja en vez de empujar el pie fuera de la
           pantalla en pantallas bajas. */}
-      <nav aria-label="Secciones" className="flex-1 min-h-0 overflow-y-auto px-3 py-3 space-y-0.5">
+      <nav aria-label="Secciones" className="flex-1 min-h-0 overflow-y-auto [scrollbar-color:rgb(255_255_255/0.2)_transparent] px-3 py-3 space-y-0.5">
         {nav.home && renderRow(nav.home, true)}
 
         {nav.flat

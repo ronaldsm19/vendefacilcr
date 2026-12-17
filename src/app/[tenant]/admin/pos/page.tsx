@@ -1270,12 +1270,13 @@ function PosPageInner() {
   }
 
   /** Botón y estado de "Enviar a cocina" de la cuenta, encima de "Registrar venta". */
-  function renderKitchenBlock() {
+  /** `inlineOnShort`: en pantallas bajas el botón de cocina va junto a "Registrar venta" (columna de escritorio). */
+  function renderKitchenBlock(inlineOnShort = false) {
     if (!isPremium) return null;
     return (
       <>
         {isCounterAccount && canSendKitchen && (
-          <Button type="button" variant="secondary" className="w-full gap-2" disabled={kitchenSending} onClick={sendToKitchen}>
+          <Button type="button" variant="secondary" className={`w-full gap-2 ${inlineOnShort ? "[@media(max-height:900px)]:hidden" : ""}`} disabled={kitchenSending} onClick={sendToKitchen}>
             {kitchenSending ? <Loader2 className="w-4 h-4 animate-spin" /> : <ChefHat className="w-4 h-4" />}
             {kitchen ? "Enviar cambios a cocina" : "Enviar a cocina"}
           </Button>
@@ -1870,7 +1871,7 @@ function PosPageInner() {
           {/* Cart lines */}
           <div className="px-3 py-2 space-y-2">
             {cart.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-32 gap-2 opacity-30">
+              <div className="flex flex-col items-center justify-center h-32 [@media(max-height:900px)]:h-20 gap-2 opacity-30">
                 <ShoppingCart className="w-8 h-8" />
                 <p className="text-xs">Seleccioná productos</p>
               </div>
@@ -1940,7 +1941,7 @@ function PosPageInner() {
 
           {/* Totales y cobro. Con poca altura se desplaza solo esta parte, y el total con el botón
               quedan siempre abajo a la vista (sticky). */}
-          <div className="shrink-0 max-h-[60%] [@media(max-height:900px)]:max-h-[55%] overflow-y-auto border-t border-brand-muted bg-white px-4 pt-4 [@media(max-height:900px)]:pt-3 space-y-3">
+          <div className="shrink-0 max-h-[60%] [@media(max-height:900px)]:max-h-[55%] overflow-y-auto border-t border-brand-muted bg-white px-4 pt-4 [@media(max-height:900px)]:pt-3 space-y-3 [@media(max-height:900px)]:space-y-2">
             {/* Lo de después de la venta (vacío mientras tanto). Va primero para que se vea aunque la pantalla sea baja. */}
             <div className="space-y-3 empty:hidden">
               {/* Success toast */}
@@ -2025,7 +2026,7 @@ function PosPageInner() {
             {/* Error de venta */}
             {renderSaleError()}
 
-            {renderKitchenBlock()}
+            {renderKitchenBlock(true)}
 
             {/* Total y botón: siempre a la vista */}
             <div className="sticky bottom-0 -mx-4 px-4 pt-2 pb-4 [@media(max-height:900px)]:pb-3 bg-white space-y-2 border-t border-gray-100">
@@ -2033,14 +2034,29 @@ function PosPageInner() {
                 <span>Total</span>
                 <span className="text-brand-pink text-lg">{fmt(total)}</span>
               </div>
-              <Button
-                className="w-full"
-                disabled={cart.length === 0 || saving}
-                onClick={openPaymentModal}
-              >
-                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-                {saving ? "Registrando..." : "Registrar venta"}
-              </Button>
+              <div className="flex gap-2">
+                {/* En pantallas bajas "Enviar a cocina" sube acá: abajo ya no cabía sin scroll. */}
+                {isPremium && isCounterAccount && canSendKitchen && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="hidden [@media(max-height:900px)]:inline-flex flex-1 gap-1.5 px-3"
+                    disabled={kitchenSending}
+                    onClick={sendToKitchen}
+                  >
+                    {kitchenSending ? <Loader2 className="w-4 h-4 animate-spin" /> : <ChefHat className="w-4 h-4" />}
+                    {kitchen ? "Cambios a cocina" : "A cocina"}
+                  </Button>
+                )}
+                <Button
+                  className="w-full flex-1"
+                  disabled={cart.length === 0 || saving}
+                  onClick={openPaymentModal}
+                >
+                  {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+                  {saving ? "Registrando..." : "Registrar venta"}
+                </Button>
+              </div>
             </div>
           </div>
         </div>
@@ -2570,7 +2586,7 @@ function PosPageInner() {
 
       {/* ── Panel Mesas ── */}
       <Dialog open={showTablesPanel} onOpenChange={(o) => { if (!o) { setShowTablesPanel(false); setActiveTable(null); setPanelNotice(null); setAddingTo(null); setPanelAdded(null); } }}>
-        <DialogContent className="sm:max-w-2xl flex flex-col overflow-hidden max-h-[90vh]">
+        <DialogContent className="sm:max-w-2xl flex flex-col overflow-hidden">
           <DialogHeader>
             <DialogTitle className="text-base">
               {activeTable && addingTo ? (

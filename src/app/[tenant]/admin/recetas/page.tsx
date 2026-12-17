@@ -449,7 +449,7 @@ export default function AdminRecetasPage() {
       {/* Add/Edit Recipe Modal */}
       <Dialog open={showForm} onOpenChange={(open) => { if (!open) setShowForm(false); }}>
         <DialogContent
-          className="sm:max-w-2xl flex flex-col overflow-hidden h-[90vh]"
+          className="sm:max-w-2xl flex flex-col overflow-hidden h-[calc(100dvh-2rem)]"
           onInteractOutside={(e) => {
             // Prevent Radix from closing the dialog when the user clicks inside
             // the MaterialCombobox portal dropdown (rendered in document.body)
@@ -626,7 +626,7 @@ export default function AdminRecetasPage() {
             shown={filteredProductions.length}
             total={productions.length}
           />
-          <div className="bg-white rounded-2xl card-shadow overflow-hidden">
+          <div className="bg-white rounded-2xl card-shadow overflow-clip">
             <TableScroll>
               <table className="w-full text-sm min-w-[520px]">
                 <thead className={STICKY_THEAD}>
