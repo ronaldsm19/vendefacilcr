@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import {
   Loader2, Plus, Minus, X, Check, ShoppingCart, Printer, UserCircle,
-  Utensils, ChevronLeft, RefreshCw, AlertCircle, FileText, Search, ScanBarcode, ChefHat,
+  Utensils, ChevronLeft, ChevronDown, RefreshCw, AlertCircle, FileText, Search, ScanBarcode, ChefHat,
 } from "lucide-react";
 import { effectiveStation, type ProductStation } from "@/lib/station";
 import { sameBarcode } from "@/lib/barcode";
@@ -448,6 +448,8 @@ function PosPageInner() {
   const [invoiceSentTo, setInvoiceSentTo] = useState<string | null>(null);
   const [tableNumber, setTableNumber]   = useState("");
   const [observaciones, setObservaciones] = useState("");
+  /** En pantallas bajas, cliente, mesa y notas van plegados en una línea para dejar lugar al pedido. */
+  const [showOrderDetails, setShowOrderDetails] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("efectivo");
   const [showMixedModal, setShowMixedModal] = useState(false);
   const [mixedAmounts, setMixedAmounts]     = useState({ efectivo: 0, sinpe: 0, tarjeta: 0 });
@@ -1530,7 +1532,9 @@ function PosPageInner() {
   return (
     <div className="h-full flex flex-col">
       {/* ── Header ── */}
-      <div className="flex items-center justify-between gap-4 px-4 pt-4 pb-3 border-b border-brand-muted">
+      {/* En pantallas bajas esta fila se esconde (el título ya está arriba en la ruta) y el nombre de
+          la caja pasa a la barra de pestañas: cada línea de alto cuenta para ver el pedido. */}
+      <div className="flex items-center justify-between gap-4 px-4 pt-4 pb-3 border-b border-brand-muted [@media(max-height:900px)]:hidden">
         <h1 className="font-brand text-xl font-bold text-brand-dark">Punto de venta</h1>
 
         <div className="flex items-center gap-2">
@@ -1607,13 +1611,24 @@ function PosPageInner() {
           >
             <Plus className="w-4 h-4" />
           </button>
+          <label className="hidden [@media(max-height:900px)]:flex ml-auto mb-1 items-center gap-1.5 px-2 py-1 rounded-lg border border-brand-muted bg-white text-xs text-brand-dark/70 shrink-0" title="Nombre de esta caja (se muestra a otras cajas al cobrar una mesa)">
+            <span className="text-brand-dark/60">Caja</span>
+            <input
+              type="text"
+              value={terminalLabel}
+              onChange={(e) => changeTerminalLabel(e.target.value)}
+              placeholder="(sin nombre)"
+              aria-label="Nombre de esta caja/terminal"
+              className="w-20 bg-transparent focus:outline-none placeholder:text-brand-dark/45"
+            />
+          </label>
         </div>
       )}
 
       {/* Comandas sin cobrar — a la vista apenas se abre la caja, no escondido en el menú */}
       {isPremium && (
         <PendingComandasBanner
-          className="mx-4 mt-3 shrink-0"
+          className="mx-4 mt-3 shrink-0 [@media(max-height:900px)]:mt-2 [@media(max-height:900px)]:py-1.5"
           actionLabel="Ver mesas"
           onAction={() => {
             setShowTablesPanel(true);
@@ -1732,15 +1747,18 @@ function PosPageInner() {
         {/* ── Columna derecha: Pedido (desktop) ── */}
         <div className="hidden lg:flex lg:w-96 flex-col bg-gray-50 overflow-hidden">
           {/* Cart header */}
-          <div className="px-4 py-3 border-b border-brand-muted flex items-center gap-2 shrink-0">
+          <div className="px-4 py-3 [@media(max-height:900px)]:py-2 border-b border-brand-muted flex items-center gap-2 shrink-0">
             <ShoppingCart className="w-4 h-4 text-brand-dark/60" />
             <span className="text-sm font-semibold text-brand-dark">
               Pedido en curso {cart.length > 0 && <span className="text-brand-pink">({cart.length})</span>}
             </span>
           </div>
 
+          {/* Datos del pedido y productos en un solo scroll: en pantallas bajas (laptops chicas) los
+              campos se van para arriba y los productos siguen a la vista, en vez de quedar en cero. */}
+          <div className="flex-1 min-h-0 overflow-y-auto">
           {/* Tipo de pedido + Cliente + campos condicionales */}
-          <div className="px-3 pt-2 pb-1 space-y-2 shrink-0">
+          <div className="px-3 pt-2 pb-1 space-y-2">
             <div className="flex gap-2">
               <div className="flex-1"><OrderTypeSelector value={orderType} onChange={changeOrderType} /></div>
               {orderType === "LOCAL" && isPremium && (
@@ -1768,70 +1786,89 @@ function PosPageInner() {
                 </button>
               </div>
             )}
-            <input
-              type="text"
-              value={customerName}
-              onChange={(e) => setCustomerName(e.target.value)}
-              placeholder="Nombre del cliente (opcional)"
-              className="w-full border border-gray-200 rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:border-brand-pink bg-white"
-            />
+            {/* Pantallas bajas: una línea con el resumen que abre los campos */}
             {orderType === "LOCAL" && (
-              <TableSelect
-                tableGroups={tableGroups}
-                value={tableNumber}
-                onChange={handleTableChange}
-                className="w-full border border-gray-200 rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:border-brand-pink bg-white"
-              />
+              <button
+                type="button"
+                onClick={() => setShowOrderDetails((v) => !v)}
+                aria-expanded={showOrderDetails}
+                className="hidden [@media(max-height:900px)]:flex w-full items-center justify-between gap-2 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-sm text-left"
+              >
+                <span className="truncate text-brand-dark/70">
+                  {[tableNumber, customerName, observaciones ? "con nota" : ""].filter(Boolean).join(" · ") || "Cliente, mesa y notas"}
+                </span>
+                <ChevronDown className={`w-4 h-4 shrink-0 text-brand-dark/40 transition-transform ${showOrderDetails ? "rotate-180" : ""}`} />
+              </button>
             )}
-            {orderType === "PICKUP" && (
-              <input
-                type="text"
-                value={pickupTime}
-                onChange={(e) => setPickupTime(e.target.value)}
-                placeholder="Hora de recogida (ej: 2:30 pm)"
-                className="w-full border border-gray-200 rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:border-brand-pink bg-white"
-              />
-            )}
-            {orderType === "EXPRESS" && (<>
-              <input
-                type="text"
-                value={deliveryAddress}
-                onChange={(e) => setDeliveryAddress(e.target.value)}
-                placeholder="Dirección de entrega"
-                className="w-full border border-gray-200 rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:border-brand-pink bg-white"
-              />
-              <div className="flex gap-2">
+            <div className={showOrderDetails || orderType !== "LOCAL" ? "space-y-2" : "space-y-2 [@media(max-height:900px)]:hidden"}>
+              {/* Con poca altura, cliente y mesa van lado a lado */}
+              <div className="space-y-2 [@media(max-height:900px)]:space-y-0 [@media(max-height:900px)]:grid [@media(max-height:900px)]:grid-cols-2 [@media(max-height:900px)]:gap-2">
                 <input
-                  type="tel"
-                  value={deliveryPhone}
-                  onChange={(e) => setDeliveryPhone(e.target.value)}
-                  placeholder="Teléfono"
-                  className="flex-1 border border-gray-200 rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:border-brand-pink bg-white"
+                  type="text"
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  placeholder="Nombre del cliente (opcional)"
+                  className="w-full border border-gray-200 rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:border-brand-pink bg-white"
                 />
-                <div className="flex items-center gap-1 border border-gray-200 rounded-xl px-2 py-1.5 bg-white">
-                  <span className="text-xs text-gray-400 whitespace-nowrap">₡ Envío</span>
-                  <input
-                    type="number"
-                    min={0}
-                    value={deliveryFee || ""}
-                    onChange={(e) => setDeliveryFee(Math.max(0, Number(e.target.value)))}
-                    placeholder="0"
-                    className="w-14 text-right text-sm font-semibold focus:outline-none"
+                {orderType === "LOCAL" && (
+                  <TableSelect
+                    tableGroups={tableGroups}
+                    value={tableNumber}
+                    onChange={handleTableChange}
+                    className="w-full border border-gray-200 rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:border-brand-pink bg-white"
                   />
-                </div>
+                )}
+                {orderType === "PICKUP" && (
+                  <input
+                    type="text"
+                    value={pickupTime}
+                    onChange={(e) => setPickupTime(e.target.value)}
+                    placeholder="Hora de recogida (ej: 2:30 pm)"
+                    className="w-full border border-gray-200 rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:border-brand-pink bg-white"
+                  />
+                )}
               </div>
-            </>)}
-            <textarea
-              value={observaciones}
-              onChange={(e) => setObservaciones(e.target.value)}
-              placeholder="Observaciones (opcional)"
-              rows={2}
-              className="w-full border border-gray-200 rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:border-brand-pink bg-white resize-none"
-            />
+              {orderType === "EXPRESS" && (<>
+                <input
+                  type="text"
+                  value={deliveryAddress}
+                  onChange={(e) => setDeliveryAddress(e.target.value)}
+                  placeholder="Dirección de entrega"
+                  className="w-full border border-gray-200 rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:border-brand-pink bg-white"
+                />
+                <div className="flex gap-2">
+                  <input
+                    type="tel"
+                    value={deliveryPhone}
+                    onChange={(e) => setDeliveryPhone(e.target.value)}
+                    placeholder="Teléfono"
+                    className="flex-1 border border-gray-200 rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:border-brand-pink bg-white"
+                  />
+                  <div className="flex items-center gap-1 border border-gray-200 rounded-xl px-2 py-1.5 bg-white">
+                    <span className="text-xs text-gray-400 whitespace-nowrap">₡ Envío</span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={deliveryFee || ""}
+                      onChange={(e) => setDeliveryFee(Math.max(0, Number(e.target.value)))}
+                      placeholder="0"
+                      className="w-14 text-right text-sm font-semibold focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </>)}
+              <textarea
+                value={observaciones}
+                onChange={(e) => setObservaciones(e.target.value)}
+                placeholder="Observaciones (opcional)"
+                rows={2}
+                className="w-full border border-gray-200 rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:border-brand-pink bg-white resize-none [@media(max-height:900px)]:h-9"
+              />
+            </div>
           </div>
 
           {/* Cart lines */}
-          <div className="flex-1 overflow-y-auto px-3 py-2 space-y-2 min-h-0">
+          <div className="px-3 py-2 space-y-2">
             {cart.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-32 gap-2 opacity-30">
                 <ShoppingCart className="w-8 h-8" />
@@ -1839,8 +1876,8 @@ function PosPageInner() {
               </div>
             ) : (
               cart.map((line) => (
-                <div key={lineKey(line)} className="bg-white rounded-xl border border-gray-100 p-3">
-                  <div className="flex items-start justify-between gap-2 mb-2">
+                <div key={lineKey(line)} className="bg-white rounded-xl border border-gray-100 p-3 [@media(max-height:900px)]:p-2">
+                  <div className="flex items-start justify-between gap-2 mb-2 [@media(max-height:900px)]:mb-1">
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-semibold text-gray-900 leading-tight">{line.productName}</p>
                       {line.weightKg ? <p className="text-xs text-gray-500">{weightDetail(line.weightKg, line.unitPrice)}</p> : null}
@@ -1899,9 +1936,60 @@ function PosPageInner() {
               ))
             )}
           </div>
+          </div>
 
-          {/* Totals + checkout */}
-          <div className="shrink-0 border-t border-brand-muted bg-white px-4 py-4 space-y-3">
+          {/* Totales y cobro. Con poca altura se desplaza solo esta parte, y el total con el botón
+              quedan siempre abajo a la vista (sticky). */}
+          <div className="shrink-0 max-h-[60%] [@media(max-height:900px)]:max-h-[55%] overflow-y-auto border-t border-brand-muted bg-white px-4 pt-4 [@media(max-height:900px)]:pt-3 space-y-3">
+            {/* Lo de después de la venta (vacío mientras tanto). Va primero para que se vea aunque la pantalla sea baja. */}
+            <div className="space-y-3 empty:hidden">
+              {/* Success toast */}
+              {showSuccess && (
+                <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 text-sm text-emerald-700">
+                  <Check className="w-4 h-4 shrink-0" />
+                  ¡Venta registrada! <span className="font-mono font-bold">#{lastSaleNum}</span>{lastTableNote ? ` · ${lastTableNote}` : ""}
+                </div>
+              )}
+              {showSuccess && invoiceSentTo && (
+                <div className="flex items-start gap-2 bg-brand-pink/5 border border-brand-pink/20 rounded-xl px-3 py-2 text-xs text-brand-dark/70">
+                  <FileText className="w-3.5 h-3.5 shrink-0 mt-0.5 text-brand-pink" />
+                  <span>El comprobante sale por correo a <span className="font-semibold break-all">{invoiceSentTo}</span>.</span>
+                </div>
+              )}
+              {showSuccess && autoPrintError && (
+                <div className="flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-xs text-amber-700">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                  {autoPrintError}
+                </div>
+              )}
+              {renderAfterSaleKitchen()}
+              {nextTableToCharge && (
+                <Button type="button" variant="secondary" className="w-full" onClick={chargeNextPerson}>
+                  Cobrar a la siguiente persona
+                </Button>
+              )}
+
+              {/* Imprimir: térmica (principal) + PDF (respaldo) */}
+              {lastSaleTicket && (
+                <div className="space-y-1.5">
+                  <ThermalPrintButton
+                    label="Reimprimir en térmica"
+                    className="w-full py-2 px-4"
+                    getPayload={() => buildSalePayload(lastSaleTicket, ticketConfig, true)}
+                    onPdfFallback={() => saleTicket(lastSaleTicket, ticketConfig)}
+                  />
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="w-full gap-2"
+                    onClick={() => saleTicket(lastSaleTicket, ticketConfig)}
+                  >
+                    <Printer className="w-4 h-4" /> Descargar PDF
+                  </Button>
+                </div>
+              )}
+            </div>
+
             {/* Subtotal */}
             <div className="flex justify-between text-sm">
               <span className="text-brand-dark/60">Subtotal</span>
@@ -1928,12 +2016,6 @@ function PosPageInner() {
               tipInputClassName="w-20 text-right border border-gray-200 rounded-lg px-2 py-0.5 text-sm font-semibold focus:outline-none focus:border-brand-pink"
             />
 
-            {/* Total */}
-            <div className="flex justify-between text-base font-bold border-t border-gray-100 pt-2">
-              <span>Total</span>
-              <span className="text-brand-pink text-lg">{fmt(total)}</span>
-            </div>
-
             {/* Método de pago */}
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-wider text-brand-dark/40 mb-1.5">¿Cómo paga?</p>
@@ -1945,61 +2027,21 @@ function PosPageInner() {
 
             {renderKitchenBlock()}
 
-            {/* Register button */}
-            <Button
-              className="w-full"
-              disabled={cart.length === 0 || saving}
-              onClick={openPaymentModal}
-            >
-              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-              {saving ? "Registrando..." : "Registrar venta"}
-            </Button>
-
-            {/* Success toast */}
-            {showSuccess && (
-              <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 text-sm text-emerald-700">
-                <Check className="w-4 h-4 shrink-0" />
-                ¡Venta registrada! <span className="font-mono font-bold">#{lastSaleNum}</span>{lastTableNote ? ` · ${lastTableNote}` : ""}
+            {/* Total y botón: siempre a la vista */}
+            <div className="sticky bottom-0 -mx-4 px-4 pt-2 pb-4 [@media(max-height:900px)]:pb-3 bg-white space-y-2 border-t border-gray-100">
+              <div className="flex justify-between text-base font-bold">
+                <span>Total</span>
+                <span className="text-brand-pink text-lg">{fmt(total)}</span>
               </div>
-            )}
-            {showSuccess && invoiceSentTo && (
-              <div className="flex items-start gap-2 bg-brand-pink/5 border border-brand-pink/20 rounded-xl px-3 py-2 text-xs text-brand-dark/70">
-                <FileText className="w-3.5 h-3.5 shrink-0 mt-0.5 text-brand-pink" />
-                <span>El comprobante sale por correo a <span className="font-semibold break-all">{invoiceSentTo}</span>.</span>
-              </div>
-            )}
-            {showSuccess && autoPrintError && (
-              <div className="flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-xs text-amber-700">
-                <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                {autoPrintError}
-              </div>
-            )}
-            {renderAfterSaleKitchen()}
-            {nextTableToCharge && (
-              <Button type="button" variant="secondary" className="w-full" onClick={chargeNextPerson}>
-                Cobrar a la siguiente persona
+              <Button
+                className="w-full"
+                disabled={cart.length === 0 || saving}
+                onClick={openPaymentModal}
+              >
+                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+                {saving ? "Registrando..." : "Registrar venta"}
               </Button>
-            )}
-
-            {/* Imprimir: térmica (principal) + PDF (respaldo) */}
-            {lastSaleTicket && (
-              <div className="space-y-1.5">
-                <ThermalPrintButton
-                  label="Reimprimir en térmica"
-                  className="w-full py-2 px-4"
-                  getPayload={() => buildSalePayload(lastSaleTicket, ticketConfig, true)}
-                  onPdfFallback={() => saleTicket(lastSaleTicket, ticketConfig)}
-                />
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="w-full gap-2"
-                  onClick={() => saleTicket(lastSaleTicket, ticketConfig)}
-                >
-                  <Printer className="w-4 h-4" /> Descargar PDF
-                </Button>
-              </div>
-            )}
+            </div>
           </div>
         </div>
       </div>
